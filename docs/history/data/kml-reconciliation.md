@@ -1,3 +1,6 @@
+> Historical reconciliation notes. Ownership rules and workbook paths below describe an earlier migration.
+> For current editing and releases, use [the master-sheet guide](../../data/master-sheet.md).
+
 # Talking Trails KML reconciliation
 
 Compared `server/talking-trails.kml` to the latest workbook at
@@ -45,7 +48,7 @@ placement remain separate: a linked point can still need a location review.
 
 Correction applied: the northern placemark `00F04859784182B6B0D8` in the served
 KML is now named Pollinator Habitat. Its coordinates are unchanged; the original
-download in `data/trails/Talking Trails.kml` is preserved. The audit now reports
+download in `data/imports/talking-trails-google-earth.kml` is preserved. The audit now reports
 49 points linked by `recordKey`, including the three larger placement differences.
 
 The other Pollinator Garden is 0.2 m from EAC-29. A name-only match incorrectly

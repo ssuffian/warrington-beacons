@@ -5,9 +5,9 @@ an update to the existing Lions Pride Park listing.
 
 ## Store assets
 
-- `Screenshots-6.9-inch-FINAL/01-park-map.png` — 1320×2868, RGB, no alpha
-- `Screenshots-6.9-inch-FINAL/02-trail-detail.png` — 1320×2868, RGB, no alpha
-- `Screenshots-6.9-inch-FINAL/03-guided-tour.png` — 1320×2868, RGB, no alpha
+- `Screenshots-6.9-inch/01-park-map.png` — 1320×2868, RGB, no alpha
+- `Screenshots-6.9-inch/02-trail-detail.png` — 1320×2868, RGB, no alpha
+- `Screenshots-6.9-inch/03-guided-tour.png` — 1320×2868, RGB, no alpha
 - `AppIcon-1024.png` — 1024×1024, RGB, no alpha
 - `CreativeAssets/product-page-header.png` — 3840×1646, RGB, no alpha; created October 6, 2026
 - `CreativeAssets/search-results.png` — 3840×2560, RGB, no alpha; created October 6, 2026
@@ -18,7 +18,7 @@ for placement instructions, production notes, and generation prompts.
 All three screenshots were captured from the iPhone 17 Pro Max simulator using
 the actual app. Do not upload the older exploratory captures in
 `Screenshots-6.9-inch/`; use only the files in
-`Screenshots-6.9-inch-FINAL/`.
+`Screenshots-6.9-inch/`.
 
 ## Metadata limits checked
 

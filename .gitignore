@@ -5,10 +5,18 @@
 
 # Play Console demo recordings (large binaries, not source)
 *.mp4
-play-listing/
+android/PlayStoreAssets/*
+!android/PlayStoreAssets/README.md
 __pycache__/
 android/.kotlin/
 
 # Local signed App Store exports (reproducible; do not commit)
 ios/AppStoreAssets/Build/*.ipa
 ios/AppStoreAssets/*.zip
+
+# Local generated review documents and workbooks
+outputs/*
+!outputs/README.md
+!outputs/videos/
+outputs/videos/*
+!outputs/videos/README.md

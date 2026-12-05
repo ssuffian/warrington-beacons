@@ -40,5 +40,5 @@ for pair in "mdpi 108" "hdpi 162" "xhdpi 216" "xxhdpi 324" "xxxhdpi 432"; do
 done
 # splash + Play Store icon
 rsvg-convert -w 432 -h 432 design/splash-logo.svg -o app/src/main/res/drawable/splash_logo.png
-rsvg-convert -w 512 -h 512 design/icon.svg -o ../play-listing/app-icon-512.png
+rsvg-convert -w 512 -h 512 design/icon.svg -o PlayStoreAssets/app-icon-512.png
 ```

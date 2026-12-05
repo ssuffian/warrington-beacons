@@ -33,7 +33,7 @@ class LandmarkAnnouncer @Inject constructor(
     private val notifier: AnnouncementNotifier,
     private val appPreferences: AppPreferences,
 ) {
-    private val gate = AnnouncementGate(clock = { System.currentTimeMillis() })
+    private val gate = AnnouncementGate(clock = { android.os.SystemClock.elapsedRealtime() })
 
     // Owned by the singleton rather than borrowed from a caller: a ViewModel's
     // viewModelScope dies with that screen, but this collector must outlive any
@@ -48,9 +48,8 @@ class LandmarkAnnouncer @Inject constructor(
             beaconScanner.detectedBeacons.collect { detections ->
                 val closest = detections.minByOrNull { it.distance }
                 if (closest == null) {
-                    // No beacon in range — whether a momentary BLE dropout or
-                    // scanning stopping outright. Forgets which landmark we were
-                    // just at, but keeps every landmark's cooldown running.
+                    // Start an absence interval. Brief BLE dropouts must not
+                    // rearm the same landmark, even after its cooldown expires.
                     gate.onNoBeaconsInRange()
                     return@collect
                 }

@@ -1,7 +1,7 @@
 # How Warrington Talking Trails for iOS Works
 
 *Originally written during the 2026 handoff and updated for the combined app.
-`REPORT.md` preserves the earlier review history.*
+[historical handoff review](../docs/history/reports/ios.md) preserves the earlier review history.*
 
 ## Current app
 

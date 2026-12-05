@@ -1,3 +1,6 @@
+> Archived review. Current architecture: [android/HOW_IT_WORKS.md](../../../android/HOW_IT_WORKS.md).
+> Operational instructions: [android/README.md](../../../android/README.md).
+
 # Handoff Review — US 202 Trail App (Android)
 
 *Prepared overnight 2026-07-16/17. Read `HOW_IT_WORKS.md` first for the architecture

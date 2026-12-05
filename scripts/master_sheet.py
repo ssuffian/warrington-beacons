@@ -53,9 +53,10 @@ def read_xlsx(path, allow_cached_formulas=False):
 
 def tables(path):
     aliases = {
-        'Beacons': {'Minor': 'id', 'Source Minor': 'sourceId', 'Source Major': 'sourceMajor', 'App Inclusion': 'appStatus',
+        'Beacons': {'Minor': 'id', 'Major': 'beaconMajor', 'Source Minor': 'sourceId', 'Source Major': 'sourceMajor', 'App Inclusion': 'appStatus',
                     'Trail ID': 'trailId', 'Stop Order': 'stopOrder'},
-        'Locations': {'Major': 'beaconMajorCode', 'iBeacon UUID': 'iBeaconUUID', 'AltBeacon UUID': 'altBeaconUUID'},
+        'Locations': {'Major': 'beaconMajorCode', 'API Major (fallback)': 'beaconMajorCode',
+                      'iBeacon UUID': 'iBeaconUUID', 'AltBeacon UUID': 'altBeaconUUID'},
         'Trails': {'Trail ID': 'id', 'Start recordKey': 'startRecordKey', 'End recordKey': 'endRecordKey'},
         'Stop Content': {'Trail ID': 'trailId', 'KML recordKey': 'recordKey', 'Stop Order': 'stopOrder',
                          'Forward Distance': 'forwardDistance', 'Forward Instructions': 'forwardInstructions',
@@ -202,6 +203,14 @@ def validate(t, kml_path, api_version='v1'):
     def integer(v, where):
         try: return int(str(v))
         except ValueError: fail(where, 'Invalid integer: '+str(v)); return 0
+    def beacon_major(value, where):
+        try:
+            major = int(str(value))
+            if 0 <= major <= 65535:
+                return major
+        except ValueError:
+            pass
+        fail(where, 'Major must be a whole number from 0 to 65535')
     def boolean(v, where):
         if str(v).lower() not in ('true', 'false'): fail(where, 'Boolean must be true or false')
         return str(v).lower() == 'true'
@@ -214,10 +223,9 @@ def validate(t, kml_path, api_version='v1'):
     for r in t['Locations']:
         where = 'Location '+r.get('id', '')
         if r.get('reviewStatus') != 'Approved': fail(where, 'Location needs approval')
-        loc = {k: r.get(k, '') for k in ('id', 'name', 'address', 'iBeaconUUID', 'altBeaconUUID')}; loc['beaconMajorCode'] = integer(r.get('beaconMajorCode'), where)
+        loc = {k: r.get(k, '') for k in ('id', 'name', 'address', 'iBeaconUUID', 'altBeaconUUID')}
         for k in ('id', 'name', 'address'):
             if not loc[k]: fail(where, 'Missing '+k)
-        if not 0 <= loc['beaconMajorCode'] <= 65535: fail(where, 'Major out of range')
         for k in ('iBeaconUUID', 'altBeaconUUID'):
             try: uuid.UUID(loc[k])
             except ValueError: fail(where, 'Invalid '+k)
@@ -240,6 +248,9 @@ def validate(t, kml_path, api_version='v1'):
             key = str(r.get(column, '')).strip()
             if key: endpoints[(trail_id, role)] = key
     landmarks, places, beacon_keys, minors = [], {}, set(), {}
+    # Older Sheet snapshots have location Majors only.
+    has_beacon_majors = any('beaconMajor' in row for row in t['Beacons'])
+    majors_by_location = {}
     for r in t['Beacons']:
         where = r.get('recordKey', 'Beacon')
         if not where or where == 'Beacon': fail(where, 'Missing recordKey')
@@ -267,6 +278,17 @@ def validate(t, kml_path, api_version='v1'):
             lm['id'] = minor
         lm['location'] = r.get('location', '')
         if lm['location'] not in location_ids: fail(where, 'Unknown location')
+        if has_beacon_majors:
+            value = str(r.get('beaconMajor', '')).strip()
+            if minor is None:
+                if value: fail(where, 'Leave Major blank for a place without a Minor')
+            else:
+                major = beacon_major(value, where)
+                if major is not None and lm['location'] in location_ids:
+                    first_major, first_key = majors_by_location.setdefault(lm['location'], (major, where))
+                    if major != first_major:
+                        fail(where, f'{api_version} requires one Major per location. '
+                             f'{lm["location"]} has Major {first_major} on {first_key} and {major} on {where}.')
         try: lm['imagePath'] = normalize_image_path(lm['imagePath'])
         except ValueError as exc: fail(where, str(exc))
         asset = (ROOT/'server'/lm['imagePath']).resolve()
@@ -278,6 +300,11 @@ def validate(t, kml_path, api_version='v1'):
         places[where] = {'landmark': lm, 'minor': minor}
         # Earlier contracts identify places by Minor, so they cannot include beacon-free places.
         if api_version == 'v3' or minor is not None: landmarks.append(lm)
+    for loc, source in zip(locations, t['Locations']):
+        if loc['id'] in majors_by_location:
+            loc['beaconMajorCode'] = majors_by_location[loc['id']][0]
+        else:
+            loc['beaconMajorCode'] = beacon_major(source.get('beaconMajorCode'), 'Location '+loc['id'])
     content, stops = {}, {}
     for r in t['Stop Content']:
         trail_id = trail_key(r.get('trailId', '')); record_key = str(r.get('recordKey', '')).strip()
