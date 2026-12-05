@@ -167,6 +167,14 @@ class BeaconScanner @Inject constructor(
                     // inside the try — the catch below still lets ranging start in the
                     // (unprotected) foreground-only path rather than leaving the scanner
                     // believing it's live while nothing was ever wired up.
+                    // A foreground service keeps the process alive, but does not
+                    // remove AltBeacon's default five-minute background scan gap.
+                    // An active walking tour needs the same three prompt sightings
+                    // whether the app is visible or the phone is in a pocket.
+                    beaconManager.foregroundScanPeriod = 1_100L
+                    beaconManager.foregroundBetweenScanPeriod = 0L
+                    beaconManager.backgroundScanPeriod = 1_100L
+                    beaconManager.backgroundBetweenScanPeriod = 0L
                     beaconManager.setEnableScheduledScanJobs(false)
                     beaconManager.enableForegroundServiceScanning(
                         notifier.scanningNotification(),

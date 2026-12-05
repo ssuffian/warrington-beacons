@@ -1,9 +1,12 @@
+> Archived review. Current architecture: [ios/HOW_IT_WORKS.md](../../../ios/HOW_IT_WORKS.md).
+> Operational instructions: [ios/README.md](../../../ios/README.md).
+
 # Archived Handoff Review — Former Bradford Trail App
 
 > Historical reference only. Project, target, module, and test names described below
 > predate the complete rename to Warrington Talking Trails.
 
-*Prepared 2026-07-18, mirroring the review in `../us202-android/REPORT.md`. Read
+*Prepared 2026-07-18, mirroring the review in `../us202-docs/history/reports/android.md`. Read
 `HOW_IT_WORKS.md` first for architecture. Everything below was verified on the
 iPhone 16 simulator (iOS 18.3) under Xcode 26.6 unless labeled otherwise.*
 

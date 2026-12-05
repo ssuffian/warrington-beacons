@@ -206,7 +206,7 @@ Manual verification, since none of the above touches the radio or the map:
 
 Update `README.md` (server layout, the two-file edit rule until iOS migrates),
 `android/README.md` (app name, data file, beacon major codes for both
-locations), and `android/HOW_IT_WORKS.md` / `android/REPORT.md` where they
+locations), and `android/HOW_IT_WORKS.md` / `docs/history/reports/android.md` where they
 describe the single-site data flow.
 
 ## Out of scope

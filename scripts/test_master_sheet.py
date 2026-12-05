@@ -81,6 +81,33 @@ class MasterValidationTest(unittest.TestCase):
                 self.assertEqual(errors, [])
                 self.assertEqual(len(result['trails']), 11)
 
+    def test_beacon_majors_supply_the_location_value_for_existing_contracts(self):
+        original, _ = self.generate()
+        majors = {r['id']: r['beaconMajorCode'] for r in original['locations']}
+        for row in self.tables['Beacons']:
+            if row['appStatus'] == 'Active' and row['id']:
+                row['beaconMajor'] = 0 if row['location'] == 'lions-pride-park' else majors[row['location']]
+        for version in ('v2', 'v3'):
+            with self.subTest(version=version):
+                result, errors = self.generate(version)
+                self.assertEqual(errors, [])
+                self.assertEqual(
+                    {r['id']: r['beaconMajorCode'] for r in result['locations']},
+                    dict(majors, **{'lions-pride-park': 0}),
+                )
+
+        row = next(r for r in self.tables['Beacons'] if r['recordKey'] == 'LP-15')
+        for value, issue in (
+            (1, 'requires one Major per location'),
+            ('', 'Major must be a whole number'),
+            (-1, 'Major must be a whole number'),
+            (65536, 'Major must be a whole number'),
+        ):
+            with self.subTest(value=value):
+                row['beaconMajor'] = value
+                self.assertTrue(any(e['record'] == 'LP-15' and issue in e['issue']
+                                    for e in self.generate()[1]))
+
     def test_v3_places_use_record_keys_and_optional_beacon_minor(self):
         candidate = copy.deepcopy(self.tables)
         next(r for r in candidate['Beacons'] if r['recordKey'] == 'EAC-3')['id'] = ''

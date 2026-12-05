@@ -1,5 +1,27 @@
 # Repository instructions
 
+## Folder organization
+
+Use the root README as the current navigation index. Keep native application
+source and build tooling in `android/` and `ios/`; keep deployable website and
+API paths in `server/`. Do not reorganize native project internals or served
+URLs as part of a housekeeping task.
+
+Use only `outputs/` (plural) for local generated deliverables: `guides/` for
+PDFs, `videos/` for both platforms' review recordings, `master/` for the current
+editor workbook, and descriptive folders for audits and trackers. Do not create
+`output/` or place generated deliverables at the repository root. This repo's
+output convention takes precedence over generic artifact-skill output paths.
+Keep platform store assets in `android/PlayStoreAssets/` and
+`ios/AppStoreAssets/`. Mobile release binaries retain the paths below.
+
+Current shared data instructions live in `docs/data/`. Keep earlier reports,
+plans, specs and reconciliation notes under `docs/history/`, clearly marked as
+historical. Source imports under `data/` are not served geographic truth.
+When moving files, update links, commands, ignore rules and indexes together.
+Preserve unrelated work during a reorganization.
+
+
 ## iOS TestFlight releases
 
 The iOS app updates the existing Lions Pride Park App Store record, not a new
@@ -114,7 +136,7 @@ Decisions tab from that editor workbook, but retain `recordKey`,
 they support the KML join and field maintenance. Exclude `macAddress`; neither
 mobile app nor the JSON generator uses it.
 
-Use the command-line workflows documented in `docs/master-sheet.md`. Do not open
+Use the command-line workflows documented in `docs/data/master-sheet.md`. Do not open
 Xcode or Google Earth merely to inspect or build files; use them only when the
 user explicitly wants interactive editing in those apps.
 

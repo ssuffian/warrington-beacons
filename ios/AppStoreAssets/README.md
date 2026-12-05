@@ -12,7 +12,7 @@ Pride Park App Store listing.
   processing in App Store Connect.
 - The release target uses bundle ID `org.warringtontownship.lionspride` and
   Warrington Township team `ZA7MADZY65`.
-- Three reviewed 6.9-inch iPhone screenshots: `Screenshots-6.9-inch-FINAL/`
+- Three reviewed 6.9-inch iPhone screenshots: `Screenshots-6.9-inch/`
 - 1024×1024 RGB app icon: `AppIcon-1024.png`
 - Copy-and-paste listing text: `Metadata/`
 - Product page header and search results illustrations: `CreativeAssets/`

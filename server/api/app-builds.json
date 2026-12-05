@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-10-09",
+  "updatedAt": "2026-11-11",
   "manifestVersion": 1,
   "currentBuilds": {
     "ios": {
@@ -12,9 +12,9 @@
       "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml"
     },
     "android": {
-      "appId": "org.warringtontownship.parks.android",
-      "version": "2026.10.9",
-      "build": "11",
+      "appId": "org.warringtontownship.talkingtrails",
+      "version": "2026.11.11",
+      "build": "17",
       "apiVersion": "v3",
       "status": "readyForUpload",
       "data": "https://trails.warringtoneac.org/api/v3/trails.json",
@@ -22,6 +22,77 @@
     }
   },
   "history": [
+    {
+      "appId": "org.warringtontownship.talkingtrails",
+      "version": "2026.11.10",
+      "build": "16",
+      "apiVersion": "v3",
+      "status": "playTesting",
+      "data": "https://trails.warringtoneac.org/api/v3/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml",
+      "platform": "android"
+    },
+    {
+      "appId": "org.warringtontownship.talkingtrails",
+      "version": "2026.11.10",
+      "build": "15",
+      "apiVersion": "v3",
+      "status": "playTesting",
+      "data": "https://trails.warringtoneac.org/api/v3/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml",
+      "platform": "android"
+    },
+    {
+      "appId": "org.warringtontownship.talkingtrails.diagnostic",
+      "version": "2026.11.10",
+      "build": "15",
+      "apiVersion": "v3",
+      "status": "localTesting",
+      "data": "https://trails.warringtoneac.org/api/v3/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml",
+      "platform": "android",
+      "notes": "Temporary side-by-side physical-device verification of the beacon permission fix; not for Play upload."
+    },
+    {
+      "appId": "org.warringtontownship.talkingtrails",
+      "version": "2026.11.4",
+      "build": "14",
+      "apiVersion": "v3",
+      "status": "playTesting",
+      "data": "https://trails.warringtoneac.org/api/v3/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml",
+      "platform": "android"
+    },
+    {
+      "appId": "org.warringtontownship.us202.android",
+      "version": "2026.11.3",
+      "build": "13",
+      "apiVersion": "v3",
+      "status": "supersededBeforeUpload",
+      "data": "https://trails.warringtoneac.org/api/v3/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml",
+      "platform": "android"
+    },
+    {
+      "platform": "android",
+      "appId": "org.warringtontownship.talkingtrails",
+      "version": "2026.11.3",
+      "build": "12",
+      "apiVersion": "v3",
+      "status": "supersededBeforeUpload",
+      "data": "https://trails.warringtoneac.org/api/v3/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml"
+    },
+    {
+      "platform": "android",
+      "appId": "org.warringtontownship.parks.android",
+      "version": "2026.10.9",
+      "build": "11",
+      "apiVersion": "v3",
+      "status": "readyForUpload",
+      "data": "https://trails.warringtoneac.org/api/v3/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml"
+    },
     {
       "platform": "android",
       "appId": "org.warringtontownship.parks.android",

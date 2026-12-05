@@ -25,11 +25,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "org.warringtontownship.parks.android"
+        applicationId = "org.warringtontownship.talkingtrails"
         minSdk = 31
         targetSdk = 36
-        versionCode = 11
-        versionName = "2026.10.9"
+        versionCode = 17
+        versionName = "2026.11.11"
     }
 
     signingConfigs {

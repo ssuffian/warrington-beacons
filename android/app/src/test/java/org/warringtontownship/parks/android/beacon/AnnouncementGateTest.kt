@@ -86,7 +86,7 @@ class AnnouncementGateTest {
     }
 
     @Test
-    fun `lingering past the cooldown announces again after losing sight`() {
+    fun `returning after a full minute of absence can announce again`() {
         val gate = gate()
         assertTrue(sight(gate, 7, times = 3))
 
@@ -94,4 +94,47 @@ class AnnouncementGateTest {
         now += 60_000 // cooldown has now fully elapsed
         assertTrue(sight(gate, 7, times = 3))
     }
+    @Test
+    fun `brief dropout after cooldown does not repeat the same landmark`() {
+        val gate = gate()
+        assertTrue(sight(gate, 7, times = 3))
+        now = 120_000
+        gate.onNoBeaconsInRange()
+        now += 2_000
+        assertFalse(sight(gate, 7, times = 3))
+    }
+
+    @Test
+    fun `repeated short dropouts cannot accumulate into a departure`() {
+        val gate = gate()
+        assertTrue(sight(gate, 7, times = 3))
+        repeat(10) {
+            gate.onNoBeaconsInRange()
+            now += 20_000
+            assertFalse(sight(gate, 7, times = 3))
+        }
+    }
+
+    @Test
+    fun `continuous absence rearms once and still requires three new sightings`() {
+        val gate = gate()
+        assertTrue(sight(gate, 7, times = 3))
+        gate.onNoBeaconsInRange()
+        repeat(6) { now += 10_000; gate.onNoBeaconsInRange() }
+        assertFalse(gate.shouldAnnounce(7, 5.0))
+        assertFalse(gate.shouldAnnounce(7, 5.0))
+        assertTrue(gate.shouldAnnounce(7, 5.0))
+        now += 120_000
+        assertFalse(sight(gate, 7, times = 5))
+    }
+
+    @Test
+    fun `a different landmark does not have to wait through the absence interval`() {
+        val gate = gate()
+        assertTrue(sight(gate, 7, times = 3))
+        gate.onNoBeaconsInRange()
+        now += 2_000
+        assertTrue(sight(gate, 8, times = 3))
+    }
+
 }
