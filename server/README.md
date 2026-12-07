@@ -80,7 +80,7 @@ the external sheet/Earth links; refresh never deploys changes to the app.
 
 The page supports live XLSX/XLSM reads, CSV fallback and browser-only local-file
 preview. Source freshness and suggested-versus-confirmed links are explicit.
-See [admin preview setup and tests](../docs/admin-preview.md). No hosting
+See [admin preview setup and tests](../docs/data/admin-preview.md). No hosting
 configuration was changed; deploy this `server/` directory through the existing
 hosting setup when ready.
 
@@ -112,7 +112,7 @@ the atomic `warrington-trails.json` consumed by both apps. The manually started
 and opens a review pull request. Only merging that snapshot changes served app
 data.
 
-Update the served copy here for future deployments. `data/trails/Talking Trails.kml`
+Update the served copy here for future deployments. `data/imports/talking-trails-google-earth.kml`
 is the original import snapshot, not the active served source. Neither copying
 the file nor changing app source publishes a deployment or updates installed
 apps; a data-release pull request and new app builds are required.

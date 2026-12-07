@@ -18,6 +18,7 @@ const excludedColumns = {
 
 const [input, output] = process.argv.slice(2);
 const tables = JSON.parse(await fs.readFile(input, 'utf8'));
+const hasBeaconMajors = tables.Beacons?.some(row => Object.hasOwn(row, 'beaconMajor'));
 const wb = Workbook.create();
 for (const [name, rows] of Object.entries(tables)) {
   const sheet = wb.worksheets.add(name);
@@ -25,14 +26,14 @@ for (const [name, rows] of Object.entries(tables)) {
   const headers = [...new Set(rows.flatMap(r => Object.keys(r)))]
     .filter(k => !excludedColumns[name]?.has(k));
   const labels={
-    'Beacons':{id:'Minor',sourceId:'Source Minor',sourceMajor:'Source Major',appStatus:'App Inclusion'},
+    'Beacons':{id:'Minor',beaconMajor:'Major',sourceId:'Source Minor',sourceMajor:'Source Major',appStatus:'App Inclusion'},
     'Trails':{startRecordKey:'Start recordKey',endRecordKey:'End recordKey'},
-    'Locations':{beaconMajorCode:'Major',iBeaconUUID:'iBeacon UUID',altBeaconUUID:'AltBeacon UUID'},
+    'Locations':{beaconMajorCode:hasBeaconMajors ? 'API Major (fallback)' : 'Major',iBeaconUUID:'iBeacon UUID',altBeaconUUID:'AltBeacon UUID'},
     'Trail Stops':{trailId:'Trail ID',stopOrder:'Stop Order',landmarkId:'Beacon Minor',forwardDistance:'Forward Distance',forwardInstructions:'Forward Instructions',reverseDistance:'Reverse Distance',reverseInstructions:'Reverse Instructions'},
     'Stop Content':{trailId:'Trail ID',recordKey:'KML recordKey',stopOrder:'Stop Order',forwardDistance:'Forward Distance',forwardInstructions:'Forward Instructions',reverseDistance:'Reverse Distance',reverseInstructions:'Reverse Instructions'},
     'Trail Coordinates':{landmarkId:'Beacon Minor'},
   };
-  const numeric=new Set(['id','sourceId','sourceMajor','trailId','landmarkId','pointIndex','stopOrder','beaconMajorCode','latitude','longitude','purchaseCount','sourceNewBeaconCount']);
+  const numeric=new Set(['id','beaconMajor','sourceId','sourceMajor','trailId','landmarkId','pointIndex','stopOrder','beaconMajorCode','latitude','longitude','purchaseCount','sourceNewBeaconCount']);
   const values = [headers.map(k=>labels[name]?.[k]??k), ...rows.map(r => headers.map(k => {
     let v=r[k]??'';
     if(k==='imagePath' && v && !/^https?:\/\//i.test(String(v))) v=`https://trails.warringtoneac.org/${String(v).replace(/^\/+/, '')}`;
@@ -54,6 +55,16 @@ for (const [name, rows] of Object.entries(tables)) {
   for (let i=0;i<headers.length;i++) {
     const k=headers[i];const col=sheet.getRangeByIndexes(1,i,rows.length,1);
     if (['id','sourceId','sourceMajor','trailId','landmarkId','pointIndex','beaconMajorCode'].includes(k)) col.setNumberFormat('0');
+    if (name==='Beacons' && k==='beaconMajor') {
+      col.setNumberFormat('0');
+      col.format.columnWidth = 11;
+      col.format.horizontalAlignment = 'center';
+      col.dataValidation = {
+        rule: {type:'whole',operator:'between',formula1:0,formula2:65535},
+        ignoreBlanks: true,
+        errorAlert: {show:true,style:'stop',message:'Enter a whole number from 0 to 65535.'},
+      };
+    }
     if (['latitude','longitude'].includes(k)) col.setNumberFormat('0.#########');
     if (['description','longDescription','reviewNotes','guidance','issue','instructions','carriedForwardFields','trailDistanceDescription','whatResolvesIt','affectedRecordKeys','coordinateNote','hardwareNotes','decisionNotes','resolution','forwardInstructions','reverseInstructions','whatChanged','actionNeeded'].includes(k) || k.endsWith('Description')) {
       col.format.columnWidth=70;
@@ -64,7 +75,7 @@ for (const [name, rows] of Object.entries(tables)) {
       }
     }
     if (['name','sourceRow','imagePath','sourceCoordinates','decision','coordinateReview'].includes(k)) col.format.columnWidth=44;
-    if (k==='imagePath') col.format.font = {name:'Arial',size:10,color:'#0563C1',underline:true};
+    if (k==='imagePath') col.format.font = {name:'Arial',size:10,color:'#0563C1',underline:'single'};
     if (k==='reviewStatus') {col.dataValidation={rule:{type:'list',values:['Needs Review','Approved']}};col.conditionalFormats.add('containsText',{text:'Needs Review',format:{fill:'#FFF0C2'}});}
     if (k==='appStatus') col.dataValidation={rule:{type:'list',values:['Active','Draft','Retired']}};
     if (k==='Status') col.dataValidation={rule:{type:'list',values:['Working','Needs reprogrammed','Missing','Broken','To be purchased']}};
@@ -94,7 +105,7 @@ for (const [name, rows] of Object.entries(tables)) {
   if (name==='Guide') {
     for (let row=0; row<rows.length; row++) {
       if (/^https:\/\//.test(String(rows[row].guidance??''))) {
-        sheet.getRangeByIndexes(row+1,1,1,1).format.font = {name:'Arial',size:10,color:'#0563C1',underline:true};
+        sheet.getRangeByIndexes(row+1,1,1,1).format.font = {name:'Arial',size:10,color:'#0563C1',underline:'single'};
       }
     }
   }

@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Spec: `docs/superpowers/specs/2026-07-28-spoken-landmarks-and-accessible-browsing-design.md`.
+- Spec: `docs/history/specs/2026-07-28-spoken-landmarks-and-accessible-browsing-design.md`.
 - Package root: `org.warringtontownship.parks.android`. Run all Gradle commands from `android/`.
 - Debounce constants are copied from iOS unchanged and must not be retuned: distance gate `30.0` m, `MIN_SEEN_COUNT = 3`, cooldown `60` seconds.
 - SharedPreferences file name is `warrington_prefs`. Keys: existing `welcome_seen`, `simplified_text`; new `announcements_enabled`, default **true**.

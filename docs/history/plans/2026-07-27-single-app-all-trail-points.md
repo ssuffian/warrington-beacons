@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Spec: `docs/superpowers/specs/2026-07-27-single-app-all-trail-points-design.md`.
+- Spec: `docs/history/specs/2026-07-27-single-app-all-trail-points-design.md`.
 - New package and applicationId: `org.warringtontownship.parks.android`.
 - User-visible app name: `Warrington Parks & Trails`.
 - Data URL base: `https://trails.warringtoneac.org/` (trailing slash — Retrofit requires it).
@@ -1421,7 +1421,7 @@ git commit -m "Show both locations on the Welcome and About screens"
 - Modify: `README.md`
 - Modify: `android/README.md`
 - Modify: `android/HOW_IT_WORKS.md`
-- Modify: `android/REPORT.md`
+- Modify: `docs/history/reports/android.md`
 - Modify: `android/simulate_beacon.sh`
 
 **Interfaces:**
@@ -1475,7 +1475,7 @@ In `android/README.md`, change the app name to "Warrington Parks & Trails", poin
 
 - [ ] **Step 6: Update the architecture docs**
 
-Read `android/HOW_IT_WORKS.md` and `android/REPORT.md` and correct every place that describes the app as single-site: the package name, the data file and its shape, `TrailRepository`'s API, the single-region beacon scan, and the single-polyline map. Do not rewrite sections that are still accurate.
+Read `android/HOW_IT_WORKS.md` and `docs/history/reports/android.md` and correct every place that describes the app as single-site: the package name, the data file and its shape, `TrailRepository`'s API, the single-region beacon scan, and the single-polyline map. Do not rewrite sections that are still accurate.
 
 - [ ] **Step 7: Final check**
 

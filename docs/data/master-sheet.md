@@ -1,5 +1,7 @@
 # Master Sheet and KML data flow
 
+For beacon registration steps, see [Register a beacon in the spreadsheet](adding-a-beacon.md).
+
 The two editable sources have separate responsibilities:
 
 - **Google Earth/KML owns geometry:** every Point coordinate and route shape.
@@ -39,6 +41,8 @@ Both mobile apps continue to read one atomic file:
 `https://trails.warringtoneac.org/warrington-trails.json`
 
 Spreadsheet edits are drafts and never update the live server automatically.
+The [daily data check](daily-data-check.md) validates the live Sheet and reports
+failures separately from publication.
 Run the **Prepare trail data release** GitHub workflow when a snapshot is ready.
 It downloads the four public Sheet data tabs, validates them together with
 `server/talking-trails.kml`, and opens a pull request containing the generated
@@ -113,9 +117,23 @@ may sit beside one. A Stop Content row for a start or end leaves `Stop Order`
 blank: the start row's Forward columns lead to stop 1, and the end row's Reverse
 columns lead back from the end to the last stop.
 
-On Beacons, leave `Minor` blank for a place without a physical beacon. v3 lists
-it with no `beaconMinor`; v2 omits it. A filled Minor must be unique.
-`location` must be a Locations id, never a Trail ID.
+On Beacons, enter the `Major` and `Minor` broadcast by each physical beacon.
+Both are whole numbers from 0 to 65535. Minors must be unique. Leave both
+blank for a place without a physical beacon. v3 lists that place without a
+`beaconMinor` and v2 omits it. Use a Locations id in `location`.
+
+The local workbook’s initial beacon Majors come from the previous Locations
+settings. Confirm the value against the hardware when programming or
+replacing a beacon. If a draft beacon has no known location configuration,
+its initial Major is blank.
+
+Once the Beacons tab includes a `Major` column, release validation requires
+it on every active beacon. The published API contracts carry one Major per
+location, so the generator uses the common value from that location’s active
+beacons. If they have different Majors, validation blocks the release and
+identifies the conflicting records. `API Major (fallback)` on Locations
+supplies the required API value for locations without active beacons. Older
+Sheet snapshots without Beacons `Major` continue to use Locations `Major`.
 
 To move an older Sheet whose Beacons tab still holds `trailId` and `stopOrder`
 into this layout (this never publishes data):

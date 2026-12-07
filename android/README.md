@@ -3,7 +3,6 @@
 ## TODOs
 
 * Test on the actual trail
-* Get access to Warrington Parks Play Store account again (emailed Andy & co.)
 * Deploy internal testing build to Play Store
 
 ## Overview
@@ -161,16 +160,63 @@ The iOS App Store account is "Warrington Township" and I'm not sure
 who owns it.  Aaron Mulder has access to deploy new builds.
 
 The Android Play Store account is "Warrington Parks" and owned by Andy Oles
-at the township.  He granted Aaron Mulder temporary access which
-has since expired.
+at the township. Access to that account has been restored. The current release
+is prepared for a separate new **Warrington Talking Trails** listing using
+`org.warringtontownship.talkingtrails`, as requested November 4, 2026.
 
 ## Current Play release artifact
 
 The current signed bundle is always kept at
 `app/build/outputs/bundle/release/app-release.aab`. For API v3 it is version
-code `11`, version name `2026.10.9`, ready for upload. Files
-under `app/build/intermediates/` are Gradle working files and should not be kept
-or uploaded.
+code `17`, version name `2026.11.11`, prepared for the new township listing
+`org.warringtontownship.talkingtrails`. The namespace and source packages remain
+`org.warringtontownship.parks.android`; the application ID controls the Play
+listing and installed app identity.
+
+Build 17 preserves the last announced landmark across brief BLE dropouts.
+The same landmark rearms only after a full minute of continuous absence, then
+requires three fresh sightings. Different landmarks remain eligible immediately,
+subject to their own cooldown. Cooldowns use Android's monotonic elapsed clock.
+
+Build 16 also sets foreground and background scan periods to 1.1 seconds with
+no gap while a user-started foreground-service listening session is active.
+This avoids AltBeacon's default five-minute background pause delaying arrival
+announcements when the app is minimized or the screen is off. Scanning still
+stops when its active Map/Tour/Settings consumers release it.
+Verified November 11 on the Play-installed build 16 on Pixel 8a: with the app
+backgrounded behind Android App info, a real transmitted iBeacon (major 17,
+minor 2002) produced the Trash and Recycling arrival notification. The clean
+permission-review recording is `../outputs/videos/warrington-android-foreground-service-proof.mp4`.
+
+Build 15 removes `neverForLocation` from `BLUETOOTH_SCAN`. The app uses beacon
+proximity to identify trail landmarks; Android may filter these advertisements
+when that assertion is present. Location and Nearby devices permissions remain
+required, and location/beacon processing stays on-device.
+Verified November 10 on a Pixel 8a running Android 17: a side-by-side diagnostic
+release received the physical iBeacon (major 17, minor 2002) and posted the
+Trash and Recycling arrival notification. The Play-installed build 14 reported
+no matching beacons with the same transmitter.
+
+Create the initial app record and upload the first bundle through Play Console;
+the Google Play Publishing API only manages apps after their initial console
+setup/upload. Create it in **Warrington Parks**, with app name **Warrington
+Talking Trails**, default language **English (United States)**, type **App**,
+and pricing **Free**. Select **United States only** for distribution. Store copy
+is above and listing graphics are under `android/PlayStoreAssets/`. Review required policy
+and legal declarations in the console before submission.
+
+The local upload key was created August 10, 2026. Its SHA-1 fingerprint is
+`AD:53:E4:1A:F1:41:6F:56:D4:09:28:37:CE:8D:5A:C3:5F:4B:C2:39`.
+This is a new package identity, so the old listing's upload certificate is not
+required for its first upload. Enroll the new listing in Play App Signing.
+
+The existing `org.warringtontownship.us202.android` listing and separate
+`org.warringtontownship.parks.android` listing have not been deleted or
+transferred. Retire the intended old listing after the replacement is available;
+this new app will be a separate install, not an update for existing users.
+Build `13` for the existing US202 listing and earlier build `12` for the new
+listing were superseded before upload. Files under `app/build/intermediates/`
+are Gradle working files and should not be kept or uploaded.
 
 Release builds use R8 code obfuscation and resource shrinking. The targeted
 rules in `app/proguard-rules.pro` preserve Gson's API models; the bundle includes
@@ -186,6 +232,12 @@ for Kotlin/Java crash reports.
 
 ## Beacon Programming
 
+For Sheet registration, see
+[Register a beacon in the spreadsheet](../docs/data/adding-a-beacon.md). Copy each protocol's
+UUID from the approved Locations row: Lions Pride's current iBeacon and
+AltBeacon UUIDs differ, so the older "configure it the same" instruction below
+does not apply to its UUIDs.
+
 You can Google for the RadBeacon E4 user manual, currently:
 https://support.radiusnetworks.com/hc/en-us/articles/360021233051-RadBeacon-E4-User-Guide
 
@@ -194,7 +246,7 @@ and then release and a blue light should start flashing, indicating
 it's in programming mode.
 
 Use the RadBeacon E app (I use iOS).  Import the Lions Pride key
-from `lions-pride-beacon-key.r12` (ask Aaron Mulder for this).
+from `lions-pride-beacon-key.r12` (ask Steve for this).
 
 The main screen of the app should scan for beacons in programming mode.
 Select the one to work with.  Change the key to the Lions Pride key using

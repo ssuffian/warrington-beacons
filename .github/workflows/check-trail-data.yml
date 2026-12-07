@@ -1,0 +1,42 @@
+name: Check trail data daily
+
+on:
+  schedule:
+    - cron: '23 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-trail-data
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install contract validator
+        run: python3 -m pip install --disable-pip-version-check -r scripts/requirements-api-contract.txt
+      - name: Check the live Sheet and report all failures
+        env:
+          SMTP_HOST: ${{ vars.TRAIL_DATA_SMTP_HOST }}
+          SMTP_PORT: ${{ vars.TRAIL_DATA_SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.TRAIL_DATA_SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.TRAIL_DATA_SMTP_PASSWORD }}
+          EMAIL_FROM: ${{ vars.TRAIL_DATA_EMAIL_FROM }}
+          EMAIL_TO: ${{ vars.TRAIL_DATA_EMAIL_TO }}
+        run: python3 scripts/check_trail_data.py --output-dir outputs/trail-data-check --send-failure-email
+      - name: Save the detailed report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trail-data-check
+          path: outputs/trail-data-check/
+          if-no-files-found: warn
+          retention-days: 30

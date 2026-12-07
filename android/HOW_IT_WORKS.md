@@ -1,7 +1,7 @@
 # How the Warrington Talking Trails App Works
 
 *Written 2026-07-16 as part of a codebase handoff review. Companion docs: `README.md`
-(operational caveats, beacon programming, cloud accounts) and `REPORT.md` (handoff
+(operational caveats, beacon programming, cloud accounts) and [historical handoff review](../docs/history/reports/android.md) (handoff
 review findings and setup instructions).*
 
 ## What this app is
@@ -206,7 +206,7 @@ Standard modern single-module Android app, ~2,100 lines of Kotlin:
   the map, `imageUrlFor()`). **`TrailRepository` is the one class in the app that knows
   the data covers more than one location** — every screen otherwise sees a single flat
   set of landmarks and trails. Each ViewModel calls `loadData()` in its `init`. There is
-  no persistence — no network at launch means no trail data (see REPORT.md; this
+  no persistence — no network at launch means no trail data (see the historical handoff review; this
   matters on a rural trail).
 - **Maps:** [osmdroid] rendering OpenStreetMap tiles — **no API key, no Google
   dependency** (replaced Google Maps on 2026-07-18; the GCP-project/key saga in the
