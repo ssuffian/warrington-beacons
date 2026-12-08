@@ -1,0 +1,198 @@
+"""Render the public status page for the committed v3 app data."""
+
+import argparse
+from datetime import datetime
+from html import escape
+import json
+from pathlib import Path
+from subprocess import check_output
+from zoneinfo import ZoneInfo
+
+
+ROOT = Path(__file__).resolve().parents[1]
+APP_DATA = "server/api/v3/trails.json"
+GROUPS = {"landmarks": "Places", "trails": "Trails", "locations": "Locations"}
+LABELS = {
+    "name": "Name",
+    "location": "Location",
+    "address": "Address",
+    "category": "Type of place",
+    "isOpen": "Open to visitors",
+    "description": "Short description",
+    "longDescription": "Full description",
+    "trailDistanceDescription": "Trail description",
+    "imagePath": "Photo",
+    "imageAlt": "Photo description",
+    "coordinates": "Map position",
+    "beaconMinor": "Beacon Minor",
+    "beaconMajorCode": "Beacon Major",
+    "iBeaconUUID": "iBeacon UUID",
+    "altBeaconUUID": "AltBeacon UUID",
+}
+DIRECTIONS = {
+    "distanceToNextClockwise": "Forward distance",
+    "distanceToNextClockwiseDescription": "Forward directions",
+    "distanceToNextCounterClockwise": "Reverse distance",
+    "distanceToNextCounterClockwiseDescription": "Reverse directions",
+}
+
+
+def load_snapshot(commit):
+    return json.loads(check_output(["git", "show", f"{commit}:{APP_DATA}"], cwd=ROOT))
+
+
+def record_names(snapshot):
+    return {
+        row["id"]: row["name"]
+        for group in ("landmarks", "locations")
+        for row in snapshot.get(group, [])
+    }
+
+
+def display_value(value):
+    if value is None or value == "":
+        return "Not set"
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if isinstance(value, dict):
+        return f'{value["latitude"]}, {value["longitude"]}'
+    return str(value)
+
+
+def route_positions(route):
+    return [(point["latitude"], point["longitude"]) for point in route]
+
+
+def changed_fields(before, after, old_names, new_names):
+    fields = []
+    for key, label in LABELS.items():
+        old, new = before.get(key), after.get(key)
+        if old != new:
+            if key == "location":
+                old, new = old_names.get(old, old), new_names.get(new, new)
+            fields.append((label, display_value(old), display_value(new)))
+
+    for key, label in (("start", "Trail start"), ("end", "Trail end")):
+        old, new = before.get(key, {}), after.get(key, {})
+        for field, suffix in (("distance", "distance"), ("directions", "directions")):
+            if old.get(field) != new.get(field):
+                fields.append((f"{label} {suffix}", display_value(old.get(field)), display_value(new.get(field))))
+        old_point = {k: old[k] for k in ("latitude", "longitude") if k in old}
+        new_point = {k: new[k] for k in ("latitude", "longitude") if k in new}
+        if old_point != new_point:
+            fields.append((f"{label} position", display_value(old_point or None), display_value(new_point or None)))
+
+    old_route, new_route = before.get("boundaryCoordinates", []), after.get("boundaryCoordinates", [])
+    old_stops = {point["landmarkId"]: point for point in old_route if "landmarkId" in point}
+    new_stops = {point["landmarkId"]: point for point in new_route if "landmarkId" in point}
+    if list(old_stops) != list(new_stops):
+        fields.append((
+            "Tour stops in order",
+            " → ".join(old_names.get(key, key) for key in old_stops) or "No stops",
+            " → ".join(new_names.get(key, key) for key in new_stops) or "No stops",
+        ))
+    for key in new_stops:
+        if key not in old_stops:
+            continue
+        for field, label in DIRECTIONS.items():
+            old, new = old_stops[key].get(field), new_stops[key].get(field)
+            if old != new:
+                fields.append((f"{new_names.get(key, key)} · {label}", display_value(old), display_value(new)))
+    if route_positions(old_route) != route_positions(new_route):
+        fields.append(("Route on the map", "Previous route", "Updated route"))
+    return fields
+
+
+def render_changes(previous, current):
+    old_names = record_names(previous)
+    new_names = record_names(current)
+    sections = []
+    for group, title in GROUPS.items():
+        old = {row["id"]: row for row in previous.get(group, [])}
+        new = {row["id"]: row for row in current.get(group, [])}
+        cards = []
+        for key in sorted(old.keys() | new.keys(), key=lambda k: ((new.get(k) or old[k])["name"].casefold(), k)):
+            name = escape((new.get(key) or old[key])["name"])
+            if key not in old or key not in new:
+                action = "Added to the app" if key in new else "Removed from the app"
+                cards.append(f"<article><h3>{name}</h3><p>{action}</p></article>")
+                continue
+            fields = changed_fields(old[key], new[key], old_names, new_names)
+            if fields:
+                rows = "".join(
+                    f'<tr><th scope="row">{escape(label)}</th><td>{escape(before)}</td><td>{escape(after)}</td></tr>'
+                    for label, before, after in fields
+                )
+                cards.append(
+                    f'<article><h3>{name}</h3><table aria-label="{name}">'
+                    '<thead><tr><th scope="col">Field</th><th scope="col">Before</th>'
+                    f'<th scope="col">After</th></tr></thead><tbody>{rows}</tbody></table></article>'
+                )
+        if cards:
+            sections.append(f'<section><h2>{title}</h2>{"".join(cards)}</section>')
+    return "".join(sections) or "<p>No changes to show.</p>"
+
+
+def build():
+    # Read the release from the same checkout that supplies the Pages artifact.
+    release, *history = check_output(
+        ["git", "log", "--first-parent", "-2", "--format=%H %cI", "--", APP_DATA],
+        cwd=ROOT,
+        text=True,
+    ).splitlines()
+    commit, timestamp = release.split()
+    previous = load_snapshot(history[0].split()[0]) if history else {}
+    updated = datetime.fromisoformat(timestamp).astimezone(ZoneInfo("America/New_York"))
+    date = f"{updated:%B} {updated.day}, {updated:%Y}"
+    changes = render_changes(previous, load_snapshot(commit))
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>App data changes | Warrington Talking Trails</title>
+  <style>
+    :root {{ color-scheme: light; color: #202924; background: #fcfcf9; font: 1rem/1.5 system-ui, sans-serif; }}
+    body {{ margin: 0; }}
+    main {{ max-width: 40rem; margin: 0 auto; padding: clamp(1.75rem, 5vw, 3rem) 1.25rem 2rem; }}
+    header {{ border-bottom: 1px solid #b8c4b9; padding-bottom: .85rem; }}
+    h1 {{ font: 400 clamp(1.9rem, 5vw, 2.45rem)/1.15 Georgia, serif; letter-spacing: -.025em; margin: 0; }}
+    header p {{ margin: .35rem 0 0; font-size: .875rem; color: #536258; }}
+    section {{ margin: 1.1rem 0 1.5rem; }}
+    h2 {{ margin: 0 0 .35rem; color: #536258; font-size: .8rem; font-weight: 600; }}
+    article + article {{ margin-top: .9rem; border-top: 1px solid #dce2da; padding-top: .65rem; }}
+    article h3 {{ margin: 0 0 .15rem; font-size: 1.05rem; font-weight: 650; }}
+    article p {{ margin: .1rem 0; }}
+    table {{ border-collapse: collapse; width: 100%; table-layout: fixed; text-align: left; }}
+    th, td {{ padding: .3rem .65rem .3rem 0; vertical-align: top; overflow-wrap: anywhere; }}
+    thead th {{ color: #536258; font-weight: 500; font-size: .8rem; }}
+    th:first-child {{ width: 32%; }}
+    tbody tr {{ border-top: 1px solid #dce2da; }}
+    tbody th {{ font-weight: 500; }}
+    td {{ white-space: pre-wrap; font-variant-numeric: tabular-nums; }}
+    td:last-child {{ color: #254d37; }}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>App data changes</h1>
+      <p>Last updated <time datetime="{updated.isoformat()}">{date}</time></p>
+    </header>
+    {changes}
+  </main>
+</body>
+</html>
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    output = parser.parse_args().output
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(build(), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

@@ -14,7 +14,8 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     for tab in TABS:
-        url = f"https://docs.google.com/spreadsheets/d/{args.sheet_id}/gviz/tq?tqx=out:csv&sheet={quote(tab)}"
+        # Each tab has one header row. Auto-detection can absorb the first data row.
+        url = f"https://docs.google.com/spreadsheets/d/{args.sheet_id}/gviz/tq?tqx=out:csv&headers=1&sheet={quote(tab)}"
         data = urlopen(url, timeout=30).read()
         (args.output/f"{tab}.csv").write_bytes(data)
         print(f"Downloaded {tab}: {len(data)} bytes")
