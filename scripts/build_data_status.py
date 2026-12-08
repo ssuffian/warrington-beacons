@@ -9,6 +9,7 @@ import re
 from subprocess import check_output
 from zoneinfo import ZoneInfo
 
+from fetch_master_sheet import SHEET_ID
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DATA = "server/api/v3/trails.json"
@@ -222,6 +223,7 @@ def build(report=None):
     header {{ border-bottom: 1px solid #b8c4b9; padding-bottom: .85rem; }}
     h1 {{ font: 400 clamp(1.9rem, 5vw, 2.45rem)/1.15 Georgia, serif; letter-spacing: -.025em; margin: 0; }}
     header p {{ margin: .35rem 0 0; font-size: .875rem; color: #536258; }}
+    header a {{ color: #254d37; text-underline-offset: .15em; }}
     section {{ margin: 1.1rem 0 1.5rem; }}
     h2 {{ margin: 0 0 .35rem; font-size: 1rem; font-weight: 650; }}
     .published section {{ margin: .5rem 0 1rem; }}
@@ -251,6 +253,7 @@ def build(report=None):
     <header>
       <h1>App data changes</h1>
       <p>Last updated {updated}</p>
+      <p><a href="https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit">Open master Sheet</a></p>
     </header>
     {validation}
     <section class="published"><h2>Latest published changes</h2>{changes}</section>
