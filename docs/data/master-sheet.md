@@ -51,10 +51,12 @@ failed or partially edited source cannot create a release pull request.
 
 Share [App data changes](https://trails.warringtoneac.org/data-status/) with
 Sheet editors for a before-and-after view of the latest published v3 changes.
-**Last updated** is the date the data change was committed, in Eastern time.
-Website-only deployments leave the date and comparison alone.
-The page also shows the latest Sheet validation check and any blockers. Pages
-refreshes it after the daily check and during regular site deployments.
+**Last updated** is the exact time the data change was committed, in Eastern
+time. Website-only deployments leave the timestamp and comparison alone.
+The page shows when the Sheet was last validated, any blockers, and the next
+scheduled GitHub Actions check in Eastern time. Opening the page compares the
+current public Sheet tabs with the tabs used for the displayed validation.
+Pages refreshes the validation after the daily check and during site deployments.
 
 For v2 and v3, every KML route with a canonical `trailId` must have a matching
 row in the Trails tab, and every Trails row must have a matching KML route.
