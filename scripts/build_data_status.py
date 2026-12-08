@@ -115,7 +115,7 @@ def render_changes(previous, current):
             name = escape((new.get(key) or old[key])["name"])
             if key not in old or key not in new:
                 action = "Added to the app" if key in new else "Removed from the app"
-                cards.append(f"<article><h3>{name}</h3><p>{action}</p></article>")
+                cards.append(f"<article><h4>{name}</h4><p>{action}</p></article>")
                 continue
             fields = changed_fields(old[key], new[key], old_names, new_names)
             if fields:
@@ -124,16 +124,53 @@ def render_changes(previous, current):
                     for label, before, after in fields
                 )
                 cards.append(
-                    f'<article><h3>{name}</h3><table aria-label="{name}">'
+                    f'<article><h4>{name}</h4><table aria-label="{name}">'
                     '<thead><tr><th scope="col">Field</th><th scope="col">Before</th>'
                     f'<th scope="col">After</th></tr></thead><tbody>{rows}</tbody></table></article>'
                 )
         if cards:
-            sections.append(f'<section><h2>{title}</h2>{"".join(cards)}</section>')
+            sections.append(f'<section><h3>{title}</h3>{"".join(cards)}</section>')
     return "".join(sections) or "<p>No changes to show.</p>"
 
 
-def build():
+def render_validation(report):
+    if report is None:
+        return '<section class="validation"><h2>Sheet check unavailable</h2></section>'
+
+    checked = datetime.fromisoformat(report["checkedAt"]).astimezone(ZoneInfo("America/New_York"))
+    date = f"{checked:%B} {checked.day}, {checked:%Y}"
+    clock = checked.strftime("%I:%M %p %Z").lstrip("0")
+    time = f'<p class="checked">Checked <time datetime="{checked.isoformat()}">{date} at {clock}</time></p>'
+    if report["status"] == "PASSED":
+        return f'<section class="validation"><h2>Sheet passed validation</h2>{time}</section>'
+
+    problems = {}
+    for item in report["problems"]:
+        if item["stage"] in ("Input/runtime", "Generator"):
+            problems[("The Sheet or map data could not be checked.", "")] = None
+            continue
+        issue = item["issue"]
+        for version in ("v2", "v3"):
+            issue = issue.removeprefix(f"{version} requires ")
+        if issue.startswith("one Major per location. "):
+            issue = "The apps support " + issue
+        if item["source"]:
+            label = item["source"]
+        elif item["stage"] == "Sheet/KML":
+            label = item["record"]
+        else:
+            label = "App data"
+        problems[(issue, label)] = None
+    issues = "".join(
+        f'<li>{escape(issue)}{f"<small>{escape(label)}</small>" if label else ""}</li>'
+        for issue, label in problems
+    )
+    unavailable = all(item["stage"] in ("Input/runtime", "Generator") for item in report["problems"])
+    heading = "Sheet check unavailable" if unavailable else "Update blocked"
+    return f'<section class="validation"><h2>{heading}</h2>{time}<ul>{issues}</ul></section>'
+
+
+def build(report=None):
     # Read the release from the same checkout that supplies the Pages artifact.
     release, *history = check_output(
         ["git", "log", "--first-parent", "-2", "--format=%H %cI", "--", APP_DATA],
@@ -145,6 +182,7 @@ def build():
     updated = datetime.fromisoformat(timestamp).astimezone(ZoneInfo("America/New_York"))
     date = f"{updated:%B} {updated.day}, {updated:%Y}"
     changes = render_changes(previous, load_snapshot(commit))
+    validation = render_validation(report)
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -159,9 +197,18 @@ def build():
     h1 {{ font: 400 clamp(1.9rem, 5vw, 2.45rem)/1.15 Georgia, serif; letter-spacing: -.025em; margin: 0; }}
     header p {{ margin: .35rem 0 0; font-size: .875rem; color: #536258; }}
     section {{ margin: 1.1rem 0 1.5rem; }}
-    h2 {{ margin: 0 0 .35rem; color: #536258; font-size: .8rem; font-weight: 600; }}
+    h2 {{ margin: 0 0 .35rem; font-size: 1rem; font-weight: 650; }}
+    .published section {{ margin: .5rem 0 1rem; }}
+    .published section > h3 {{ margin: 0 0 .35rem; color: #536258; font-size: .8rem; font-weight: 600; }}
+    .validation {{ padding-bottom: .75rem; border-bottom: 1px solid #b8c4b9; }}
+    .validation h2 {{ color: #202924; font-size: 1rem; margin: 0; }}
+    .validation .checked, .validation small {{ color: #536258; font-size: .8rem; }}
+    .validation .checked {{ margin: .15rem 0; }}
+    .validation ul {{ margin: .45rem 0 0; padding-left: 1.15rem; }}
+    .validation li + li {{ margin-top: .4rem; }}
+    .validation small {{ display: block; }}
     article + article {{ margin-top: .9rem; border-top: 1px solid #dce2da; padding-top: .65rem; }}
-    article h3 {{ margin: 0 0 .15rem; font-size: 1.05rem; font-weight: 650; }}
+    article h4 {{ margin: 0 0 .15rem; font-size: 1.05rem; font-weight: 650; }}
     article p {{ margin: .1rem 0; }}
     table {{ border-collapse: collapse; width: 100%; table-layout: fixed; text-align: left; }}
     th, td {{ padding: .3rem .65rem .3rem 0; vertical-align: top; overflow-wrap: anywhere; }}
@@ -179,7 +226,8 @@ def build():
       <h1>App data changes</h1>
       <p>Last updated <time datetime="{updated.isoformat()}">{date}</time></p>
     </header>
-    {changes}
+    {validation}
+    <section class="published"><h2>Latest published changes</h2>{changes}</section>
   </main>
 </body>
 </html>
@@ -189,9 +237,13 @@ def build():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    output = parser.parse_args().output
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(build(), encoding="utf-8")
+    parser.add_argument("--validation-report", type=Path)
+    args = parser.parse_args()
+    report = None
+    if args.validation_report and args.validation_report.is_file():
+        report = json.loads(args.validation_report.read_text(encoding="utf-8"))
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(build(report), encoding="utf-8")
 
 
 if __name__ == "__main__":
