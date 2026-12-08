@@ -16,10 +16,18 @@ on:
         description: Publish immediately if both versions validate
         type: boolean
         default: false
-  workflow_run:
-    workflows: [Check trail data daily]
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    inputs:
+      api_version:
+        type: string
+        required: true
+      publish:
+        type: boolean
+        required: true
+    outputs:
+      published:
+        description: Whether the app-data commit was merged and Pages was started
+        value: ${{ jobs.prepare.outputs.published }}
 
 permissions:
   actions: write
@@ -32,16 +40,14 @@ concurrency:
 
 jobs:
   prepare:
-    if: >-
-      (github.event_name == 'workflow_dispatch' &&
-       github.ref_name == github.event.repository.default_branch) ||
-      (github.event.workflow_run.event == 'schedule' &&
-       github.event.workflow_run.conclusion == 'success')
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     env:
       BASE_BRANCH: ${{ github.event.repository.default_branch }}
-      API_VERSION: ${{ github.event_name == 'workflow_run' && 'all' || inputs.api_version }}
-      PUBLISH: ${{ github.event_name == 'workflow_run' || inputs.publish }}
+      API_VERSION: ${{ inputs.api_version }}
+      PUBLISH: ${{ inputs.publish }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,6 +77,7 @@ jobs:
             git add -- "server/api/$version/trails.json" "server/api/$version/talking-trails.kml"
           done
       - name: Record the release and publish when requested
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -107,4 +114,5 @@ jobs:
             gh pr merge "$pr" --squash --match-head-commit "$(git rev-parse HEAD)"
             # A merge made with GITHUB_TOKEN does not trigger the usual push workflow.
             gh workflow run pages.yml --ref "$BASE_BRANCH"
+            echo "published=true" >> "$GITHUB_OUTPUT"
           fi

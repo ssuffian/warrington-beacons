@@ -12,10 +12,11 @@ from subprocess import check_output
 from zoneinfo import ZoneInfo
 
 from fetch_master_sheet import SHEET_ID
+from sheet_checkpoint import checkpoint
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DATA = "server/api/v3/trails.json"
-DAILY_CHECK = ROOT / ".github/workflows/check-trail-data.yml"
+SHEET_CHECK_WORKFLOW = ROOT / ".github/workflows/check-trail-data.yml"
 GROUPS = {"landmarks": "Places", "trails": "Trails", "locations": "Locations"}
 LABELS = {
     "name": "Name",
@@ -145,15 +146,19 @@ def display_datetime(value):
 
 
 def render_next_check(now):
-    schedule = re.search(r"""(?m)^\s*- cron: ['"](\d{1,2}) (\d{1,2}) \* \* \*['"]""",
-                         DAILY_CHECK.read_text(encoding="utf-8"))
+    schedule = re.search(r"""(?m)^\s*- cron: ['"]([0-9,]+) (\*|\d{1,2}) \* \* \*['"]""",
+                         SHEET_CHECK_WORKFLOW.read_text(encoding="utf-8"))
     if schedule is None:
         return ""
-    minute, hour = map(int, schedule.groups())
-    next_check = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if next_check <= now:
-        next_check += timedelta(days=1)
-    return display_datetime(next_check).replace("<time ", '<time id="next-sheet-check" ', 1)
+    minutes, hour = schedule.groups()
+    hours = range(24) if hour == "*" else (int(hour),)
+    slots = sorted(h * 60 + int(m) for h in hours for m in minutes.split(","))
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    elapsed = (now - midnight).total_seconds() / 60
+    next_slot = next((slot for slot in slots if slot > elapsed), slots[0] + 1440)
+    return display_datetime(midnight + timedelta(minutes=next_slot)).replace(
+        "<time ", f'<time id="next-sheet-check" data-slots="{",".join(map(str, slots))}" ', 1
+    )
 
 
 def editor_issue(item, names):
@@ -364,10 +369,14 @@ def build(report=None, password=None):
     const nextCheck = document.querySelector("#next-sheet-check");
     if (nextCheck) {{
       const scheduled = Date.parse(nextCheck.dateTime);
-      const elapsed = Date.now() - scheduled;
-      if (elapsed >= 0) {{
-        const day = 24 * 60 * 60 * 1000;
-        const next = new Date(scheduled + (Math.floor(elapsed / day) + 1) * day);
+      const now = Date.now();
+      if (now >= scheduled) {{
+        const minute = 60000;
+        const today = Math.floor(now / (1440 * minute)) * 1440 * minute;
+        const slots = nextCheck.dataset.slots.split(",").map(Number);
+        const elapsed = (now - today) / minute;
+        const nextSlot = slots.find(slot => slot > elapsed) ?? slots[0] + 1440;
+        const next = new Date(today + nextSlot * minute);
         nextCheck.dateTime = next.toISOString();
         const zone = "America/New_York";
         const date = next.toLocaleDateString("en-US", {{
@@ -411,12 +420,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--validation-report", type=Path)
+    parser.add_argument("--checkpoint", type=Path)
     args = parser.parse_args()
     report = None
     if args.validation_report and args.validation_report.is_file():
         report = json.loads(args.validation_report.read_text(encoding="utf-8"))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(build(report, os.environ.get("DATA_STATUS_PASSWORD")), encoding="utf-8")
+    if args.checkpoint:
+        commit = check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        args.checkpoint.write_text(json.dumps(checkpoint(report, commit)) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

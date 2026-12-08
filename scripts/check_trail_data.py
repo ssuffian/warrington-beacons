@@ -4,7 +4,6 @@ import argparse
 import csv
 from datetime import datetime, timezone
 from email.message import EmailMessage
-from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -14,7 +13,7 @@ import subprocess
 import sys
 import shutil
 
-from fetch_master_sheet import SHEET_ID, tab_urls
+from fetch_master_sheet import SHEET_ID, tab_hashes
 from master_sheet import ROOT, tables
 from validate_api_contract import validate_document
 
@@ -175,15 +174,14 @@ def main():
             (output/'download.log').write_text(result.stdout+result.stderr)
             if result.returncode:
                 raise ValueError('Sheet download failed. '+result.stderr.strip())
-            sheet_tabs = {
-                url: sha256((source/f'{tab}.csv').read_bytes()).hexdigest()
-                for tab, url in tab_urls(args.sheet_id).items()
-            }
+            sheet_tabs = tab_hashes(source, args.sheet_id)
         problems = check_snapshot(source, args.kml, output)
         if not problems:
+            kml = args.kml.read_bytes()
             matches_published = all(
                 json.loads((output/version/'candidate.json').read_text())
                 == json.loads((ROOT/'server/api'/version/'trails.json').read_text())
+                and kml == (ROOT/'server/api'/version/'talking-trails.kml').read_bytes()
                 for version in VERSIONS
             )
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:

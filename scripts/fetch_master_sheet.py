@@ -1,5 +1,6 @@
 """Download the public master Google Sheet tabs as CSV files."""
 import argparse
+from hashlib import sha256
 from pathlib import Path
 from urllib.parse import quote
 from urllib.request import urlopen
@@ -12,6 +13,13 @@ def tab_urls(sheet_id):
     # Each tab has one header row. Auto-detection can absorb the first data row.
     base = f"https://docs.google.com/spreadsheets/d/{quote(sheet_id, safe='')}/gviz/tq"
     return {tab: f"{base}?tqx=out:csv&headers=1&sheet={quote(tab)}" for tab in TABS}
+
+
+def tab_hashes(directory, sheet_id=SHEET_ID):
+    return {
+        url: sha256((directory / f"{tab}.csv").read_bytes()).hexdigest()
+        for tab, url in tab_urls(sheet_id).items()
+    }
 
 
 def main():
