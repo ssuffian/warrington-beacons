@@ -50,9 +50,9 @@ For an on-demand release, start **Prepare trail data release** from `main`.
 The default opens a review pull request. Select **Publish immediately** with
 API version **all** to publish automatically once validation passes.
 
-Share [App data changes](https://trails.warringtoneac.org/data-status/) with
+Share [App data status](https://trails.warringtoneac.org/data-status/) with
 Sheet editors for a before-and-after view of the latest published v3 changes.
-**Last updated** is the exact time the data change was committed, in Eastern
+**Last data update** is the exact time the data change was committed, in Eastern
 time. Website-only deployments leave the timestamp and comparison alone.
 The page shows when the Sheet was last validated, any blockers, and the next
 scheduled release check in Eastern time. Opening the page compares the

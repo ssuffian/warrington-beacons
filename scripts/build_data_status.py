@@ -139,7 +139,7 @@ def render_changes(previous, current):
 def display_datetime(value):
     eastern = value.astimezone(ZoneInfo("America/New_York"))
     clock = eastern.strftime("%I:%M:%S %p %Z").lstrip("0")
-    return f'<time datetime="{eastern.isoformat()}">{eastern:%B} {eastern.day}, {eastern:%Y} at {clock}</time>'
+    return f'<time datetime="{eastern.isoformat()}">{eastern:%B} {eastern.day}, {eastern:%Y}<span>{clock}</span></time>'
 
 
 def render_next_check(now):
@@ -151,51 +151,59 @@ def render_next_check(now):
     next_check = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
     if next_check <= now:
         next_check += timedelta(days=1)
-    time = display_datetime(next_check).replace("<time ", '<time id="next-sheet-check" ', 1)
-    return f'<p class="checked">Next scheduled release check {time}</p>'
+    return display_datetime(next_check).replace("<time ", '<time id="next-sheet-check" ', 1)
 
 
-def render_validation(report):
-    next_check = render_next_check(datetime.now(timezone.utc))
+def editor_issue(item, names):
+    issue, source = item["issue"], item["source"]
+    duplicate = re.fullmatch(r"Locations contains more than one row for (.+) \([^()]+\)\.", issue)
+    if duplicate:
+        return f'Duplicate location for {duplicate[1]}', "Keep one Locations row for this park.", source
+    conflict = re.fullmatch(
+        r"v[23] requires one Major per location\. (\S+) has Major (\d+) on \S+ and (\d+) on (\S+)\.", issue
+    )
+    if conflict:
+        location, shared, assigned, key = conflict.groups()
+        name = names.get(key, key)
+        place = names.get(location, location)
+        return (
+            f'{name} has a different beacon Major',
+            f'The Sheet lists {assigned} for {name}. Another active beacon at {place} uses {shared}.',
+            source,
+        )
+    return issue, "", source or (item["record"] if item["stage"] == "Sheet/KML" else "App data")
+
+
+def render_validation(report, names):
     if report is None:
-        return f'<section class="validation"><h2>Sheet check unavailable</h2>{next_check}</section>'
+        return '<section class="validation"><h2>Sheet check unavailable</h2></section>'
 
-    checked = display_datetime(datetime.fromisoformat(report["checkedAt"]))
-    time = f'<p class="checked">Sheet checked {checked}</p>{next_check}'
+    freshness = ""
     if tabs := report.get("sheetTabs"):
-        time += (
-            f'<p id="sheet-freshness" class="checked" role="status" data-tabs="{escape(json.dumps(tabs))}">'
-            'Live Sheet comparison requires JavaScript.</p>'
+        freshness = (
+            f'<p id="sheet-freshness" role="status" data-tabs="{escape(json.dumps(tabs))}">'
+            'These results are from the last Sheet check.</p>'
         )
     if report["status"] == "PASSED":
-        headings = {True: "Sheet matches published app data", False: "Sheet has unpublished changes"}
+        headings = {True: "App data is up to date", False: "Sheet changes are ready to publish"}
         heading = headings.get(report.get("matchesPublished"), "Sheet passed validation")
-        return f'<section class="validation"><h2>{heading}</h2>{time}</section>'
+        return f'<section class="validation clear"><h2>{heading}</h2>{freshness}</section>'
 
     problems = {}
     for item in report["problems"]:
         if item["stage"] in ("Input/runtime", "Generator"):
-            problems[("The Sheet or map data could not be checked.", "")] = None
+            problems[("The Sheet or map data could not be checked.", "", "")] = None
             continue
-        issue = item["issue"]
-        for version in ("v2", "v3"):
-            issue = issue.removeprefix(f"{version} requires ")
-        if issue.startswith("one Major per location. "):
-            issue = "The apps support " + issue
-        if item["source"]:
-            label = item["source"]
-        elif item["stage"] == "Sheet/KML":
-            label = item["record"]
-        else:
-            label = "App data"
-        problems[(issue, label)] = None
+        problems[editor_issue(item, names)] = None
     issues = "".join(
-        f'<li>{escape(issue)}{f"<small>{escape(label)}</small>" if label else ""}</li>'
-        for issue, label in problems
+        f'<li><strong>{escape(title)}</strong>'
+        f'{f"<p>{escape(detail)}</p>" if detail else ""}'
+        f'{f"<small>{escape(label)}</small>" if label else ""}</li>'
+        for title, detail, label in problems
     )
     unavailable = all(item["stage"] in ("Input/runtime", "Generator") for item in report["problems"])
     heading = "Sheet check unavailable" if unavailable else "Update blocked"
-    return f'<section class="validation"><h2>{heading}</h2>{time}<ul>{issues}</ul></section>'
+    return f'<section class="validation blocked"><h2>{heading}</h2>{freshness}<ul>{issues}</ul></section>'
 
 
 def build(report=None):
@@ -208,54 +216,79 @@ def build(report=None):
     commit, timestamp = release.split()
     previous = load_snapshot(history[0].split()[0]) if history else {}
     updated = display_datetime(datetime.fromisoformat(timestamp))
-    changes = render_changes(previous, load_snapshot(commit))
-    validation = render_validation(report)
+    current = load_snapshot(commit)
+    changes = render_changes(previous, current)
+    validation = render_validation(report, record_names(current))
+    checked = display_datetime(datetime.fromisoformat(report["checkedAt"])) if report else "Unavailable"
+    next_check = render_next_check(datetime.now(timezone.utc))
+    schedule = f'<div><dt>Next release check</dt><dd>{next_check}</dd></div>' if next_check else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>App data changes | Warrington Talking Trails</title>
+  <title>App data status | Warrington Talking Trails</title>
   <style>
-    :root {{ color-scheme: light; color: #202924; background: #fcfcf9; font: 1rem/1.5 system-ui, sans-serif; }}
-    body {{ margin: 0; }}
-    main {{ max-width: 40rem; margin: 0 auto; padding: clamp(1.75rem, 5vw, 3rem) 1.25rem 2rem; }}
-    header {{ border-bottom: 1px solid #b8c4b9; padding-bottom: .85rem; }}
-    h1 {{ font: 400 clamp(1.9rem, 5vw, 2.45rem)/1.15 Georgia, serif; letter-spacing: -.025em; margin: 0; }}
-    header p {{ margin: .35rem 0 0; font-size: .875rem; color: #536258; }}
-    header a {{ color: #254d37; text-underline-offset: .15em; }}
-    section {{ margin: 1.1rem 0 1.5rem; }}
-    h2 {{ margin: 0 0 .35rem; font-size: 1rem; font-weight: 650; }}
-    .published section {{ margin: .5rem 0 1rem; }}
-    .published section > h3 {{ margin: 0 0 .35rem; color: #536258; font-size: .8rem; font-weight: 600; }}
-    .validation {{ padding-bottom: .75rem; border-bottom: 1px solid #b8c4b9; }}
-    .validation h2 {{ color: #202924; font-size: 1rem; margin: 0; }}
-    .validation .checked, .validation small {{ color: #536258; font-size: .8rem; }}
-    .validation .checked {{ margin: .15rem 0; }}
-    .validation ul {{ margin: .45rem 0 0; padding-left: 1.15rem; }}
-    .validation li + li {{ margin-top: .4rem; }}
-    .validation small {{ display: block; }}
-    article + article {{ margin-top: .9rem; border-top: 1px solid #dce2da; padding-top: .65rem; }}
-    article h4 {{ margin: 0 0 .15rem; font-size: 1.05rem; font-weight: 650; }}
-    article p {{ margin: .1rem 0; }}
+    :root {{
+      color-scheme: light; color: #202924; background: #fbfbf7;
+      font: 1rem/1.5 system-ui, sans-serif; --muted: #536258; --rule: #d4dbd2; --green: #254d37;
+    }}
+    body {{ margin: 0; border-top: 4px solid var(--green); }}
+    main {{ max-width: 45rem; margin: 0 auto; padding: 0 1.25rem 3rem; }}
+    header {{ display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem;
+      padding: .85rem 0; border-bottom: 1px solid var(--rule); font-size: .85rem; }}
+    header p {{ margin: 0; color: var(--muted); }}
+    header a {{ color: var(--green); font-weight: 650; text-underline-offset: .2em; }}
+    h1 {{ font: 400 clamp(2.1rem, 6vw, 3.1rem)/1.1 Georgia, serif; letter-spacing: -.035em; margin: 1.4rem 0 1.2rem; }}
+    h2 {{ margin: 0; font-size: 1.15rem; font-weight: 680; }}
+    .validation {{ padding: .85rem 1rem; border-left: 3px solid var(--rule); }}
+    .validation.blocked {{ background: #f8f0e4; border-color: #a66934; }}
+    .validation.clear {{ background: #edf2ea; border-color: var(--green); }}
+    #sheet-freshness {{ margin: .15rem 0 0; color: var(--muted); font-size: .85rem; }}
+    #sheet-freshness[data-stale] {{ font-weight: 650; color: #794321; }}
+    .validation ul {{ margin: .65rem 0 0; padding: 0; list-style: none; }}
+    .validation li {{ overflow-wrap: anywhere; }}
+    .validation li + li {{ margin-top: .55rem; }}
+    .validation li p {{ margin: 0; font-size: .9rem; }}
+    .validation small {{ display: block; color: var(--muted); font-size: .78rem; }}
+    .timing {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem 1rem;
+      border-bottom: 1px solid var(--rule); margin: 0 0 1.15rem; padding: .9rem 0; }}
+    .timing dt {{ color: var(--muted); font-size: .78rem; }}
+    .timing dd {{ margin: .12rem 0 0; font-size: .9rem; }}
+    time span {{ display: block; font-variant-numeric: tabular-nums; }}
+    .published section {{ margin: .65rem 0 1rem; }}
+    .published section > h3 {{ margin: 0 0 .25rem; color: var(--muted); font-size: .78rem; font-weight: 600; }}
+    article + article {{ margin-top: .7rem; border-top: 1px solid var(--rule); padding-top: .6rem; }}
+    article h4, article p {{ margin: 0 0 .15rem; }}
+    article h4 {{ font-size: 1rem; }}
     table {{ border-collapse: collapse; width: 100%; table-layout: fixed; text-align: left; }}
-    th, td {{ padding: .3rem .65rem .3rem 0; vertical-align: top; overflow-wrap: anywhere; }}
-    thead th {{ color: #536258; font-weight: 500; font-size: .8rem; }}
-    th:first-child {{ width: 32%; }}
-    tbody tr {{ border-top: 1px solid #dce2da; }}
+    th, td {{ padding: .25rem .65rem .25rem 0; vertical-align: top; overflow-wrap: anywhere; }}
+    thead th {{ color: var(--muted); font-weight: 500; font-size: .78rem; }}
+    th:first-child {{ width: 38%; }}
+    tbody tr {{ border-top: 1px solid var(--rule); }}
     tbody th {{ font-weight: 500; }}
     td {{ white-space: pre-wrap; font-variant-numeric: tabular-nums; }}
-    td:last-child {{ color: #254d37; }}
+    td:last-child {{ color: var(--green); }}
+    @media (max-width: 520px) {{
+      .timing {{ grid-template-columns: 1fr; }}
+      .timing div {{ display: grid; grid-template-columns: 1fr 1.6fr; gap: .5rem; align-items: baseline; }}
+      .timing dd {{ margin: 0; }}
+    }}
   </style>
 </head>
 <body>
   <main>
     <header>
-      <h1>App data changes</h1>
-      <p>Last updated {updated}</p>
-      <p><a href="https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit">Open master Sheet</a></p>
+      <p>Warrington Talking Trails</p>
+      <a href="https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit">Open master Sheet</a>
     </header>
+    <h1>App data status</h1>
     {validation}
+    <dl class="timing">
+      <div><dt>Last data update</dt><dd>{updated}</dd></div>
+      <div><dt>Sheet checked</dt><dd>{checked}</dd></div>
+      {schedule}
+    </dl>
     <section class="published"><h2>Latest published changes</h2>{changes}</section>
   </main>
   <script type="module">
@@ -267,10 +300,15 @@ def build(report=None):
         const day = 24 * 60 * 60 * 1000;
         const next = new Date(scheduled + (Math.floor(elapsed / day) + 1) * day);
         nextCheck.dateTime = next.toISOString();
-        nextCheck.textContent = new Intl.DateTimeFormat("en-US", {{
-          timeZone: "America/New_York", month: "long", day: "numeric", year: "numeric",
-          hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short"
-        }}).format(next);
+        const zone = "America/New_York";
+        const date = next.toLocaleDateString("en-US", {{
+          timeZone: zone, month: "long", day: "numeric", year: "numeric"
+        }});
+        const time = document.createElement("span");
+        time.textContent = next.toLocaleTimeString("en-US", {{
+          timeZone: zone, hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short"
+        }});
+        nextCheck.replaceChildren(date, time);
       }}
     }}
     const freshness = document.querySelector("#sheet-freshness");
@@ -287,9 +325,11 @@ def build(report=None):
           const actual = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
           return actual === expected;
         }}));
-        freshness.textContent = checks.every(Boolean)
-          ? "These results match the current Sheet."
-          : "The Sheet has changed since this check. These results reflect an earlier version.";
+        const current = checks.every(Boolean);
+        freshness.textContent = current
+          ? "Validation reflects the current Sheet."
+          : "The Sheet has newer edits. The last check may be out of date.";
+        freshness.toggleAttribute("data-stale", !current);
       }} catch {{
         freshness.textContent = "Could not check for newer Sheet edits.";
       }}
