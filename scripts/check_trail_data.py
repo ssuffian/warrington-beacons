@@ -26,6 +26,13 @@ def source_details(source, record, issue):
         rows_by_tab = tables(source)
     except (ValueError, KeyError, OSError):
         return ''
+    if record.startswith('Location ') and issue.startswith('Locations contains more than one row'):
+        location_id = record.removeprefix('Location ')
+        matches = [
+            str(number) for number, row in enumerate(rows_by_tab.get('Locations', []), 2)
+            if row.get('id') == location_id
+        ]
+        return f'Locations rows {", ".join(matches)}' if matches else ''
     for tab, rows in rows_by_tab.items():
         for number, row in enumerate(rows, 2):
             identity = row.get('recordKey') if tab == 'Beacons' else row.get('id')
@@ -79,8 +86,9 @@ def check_snapshot(source, kml, output):
 
 def write_report(output, problems, run_url=''):
     status = 'FAILED' if problems else 'PASSED'
+    checked_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
     lines = [f'Trail data check: {status}',
-             f'Checked: {datetime.now(timezone.utc).isoformat(timespec="seconds")}',
+             f'Checked: {checked_at}',
              'API versions: v2 and v3',
              'Published data: unchanged. This check creates no release pull request.', '']
     if run_url:
@@ -104,7 +112,8 @@ def write_report(output, problems, run_url=''):
     text = '\n'.join(lines) + '\n'
     output.mkdir(parents=True, exist_ok=True)
     (output/'report.txt').write_text(text)
-    (output/'report.json').write_text(json.dumps({'status': status, 'problems': problems}, indent=2)+'\n')
+    report = {'status': status, 'checkedAt': checked_at, 'problems': problems}
+    (output/'report.json').write_text(json.dumps(report, indent=2)+'\n')
     (output/'report.md').write_text('```text\n'+text.replace('```', "'''")+'```\n')
     return text
 

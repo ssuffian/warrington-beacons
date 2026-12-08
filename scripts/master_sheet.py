@@ -220,6 +220,7 @@ def validate(t, kml_path, api_version='v1'):
     points, routes, kml_errors = read_kml(kml_path, api_version)
     for where, issue in kml_errors: fail(where, issue)
     locations = []
+    seen_locations = set()
     for r in t['Locations']:
         where = 'Location '+r.get('id', '')
         if r.get('reviewStatus') != 'Approved': fail(where, 'Location needs approval')
@@ -229,9 +230,11 @@ def validate(t, kml_path, api_version='v1'):
         for k in ('iBeaconUUID', 'altBeaconUUID'):
             try: uuid.UUID(loc[k])
             except ValueError: fail(where, 'Invalid '+k)
+        if loc['id'] in seen_locations:
+            fail(where, f'Locations contains more than one row for {loc["name"]} ({loc["id"]}).')
+        seen_locations.add(loc['id'])
         locations.append(loc)
     location_ids = [r['id'] for r in locations]
-    if len(location_ids) != len(set(location_ids)): fail('Locations', 'Duplicate IDs')
     string_ids = api_version in ('v2', 'v3')
     def trail_key(value): return canonical_trail_id(value) if string_ids else str(value or '').strip()
     trail_rows = {}

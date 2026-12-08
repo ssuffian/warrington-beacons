@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Check trail data daily]
+    types: [completed]
+    branches: [main]
 
 permissions:
   actions: read
@@ -23,6 +27,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Validate committed API contracts
         run: |
           python3 -m pip install --disable-pip-version-check -r scripts/requirements-api-contract.txt
@@ -33,6 +39,14 @@ jobs:
       - name: Build image library
         run: |
           python3 scripts/build_image_library.py
+      - name: Check Sheet for publishing blockers
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python3 scripts/check_trail_data.py --output-dir "$RUNNER_TEMP/data-status-check"
+      - name: Build app data status page
+        run: |
+          python3 scripts/build_data_status.py server/data-status/index.html \
+            --validation-report "$RUNNER_TEMP/data-status-check/report.json"
       - uses: actions/upload-pages-artifact@v3
         id: upload
         with:
