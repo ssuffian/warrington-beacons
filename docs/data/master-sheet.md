@@ -58,6 +58,9 @@ The page shows when the Sheet was last validated, any blockers, and the next
 scheduled release check in Eastern time. Opening the page compares the
 current public Sheet tabs with the tabs used for the displayed validation.
 Pages refreshes the validation after the daily check and during site deployments.
+The Pages workflow reads the status page password from the
+`DATA_STATUS_PASSWORD` Actions secret. The prompt hides the page in the browser.
+GitHub Pages still serves the generated HTML publicly.
 
 For v2 and v3, every KML route with a canonical `trailId` must have a matching
 row in the Trails tab, and every Trails row must have a matching KML route.

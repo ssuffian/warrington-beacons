@@ -2,8 +2,10 @@
 
 import argparse
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from html import escape
 import json
+import os
 from pathlib import Path
 import re
 from subprocess import check_output
@@ -206,7 +208,7 @@ def render_validation(report, names):
     return f'<section class="validation blocked"><h2>{heading}</h2>{freshness}<ul>{issues}</ul></section>'
 
 
-def build(report=None):
+def build(report=None, password=None):
     # Read the release from the same checkout that supplies the Pages artifact.
     release, *history = check_output(
         ["git", "log", "--first-parent", "-2", "--format=%H %cI", "--", APP_DATA],
@@ -222,6 +224,24 @@ def build(report=None):
     checked = display_datetime(datetime.fromisoformat(report["checkedAt"])) if report else "Unavailable"
     next_check = render_next_check(datetime.now(timezone.utc))
     schedule = f'<div><dt>Next release check</dt><dd>{next_check}</dd></div>' if next_check else ""
+    prompt, hidden = "", ""
+    if password:
+        hidden = " hidden"
+        digest = sha256(password.encode("utf-8")).hexdigest()
+        prompt = f"""
+  <main id="unlock" data-digest="{digest}">
+    <header><p>Warrington Talking Trails</p></header>
+    <h1>App data status</h1>
+    <form id="unlock-form">
+      <label for="status-password">Page password</label>
+      <div class="unlock-controls">
+        <input id="status-password" type="password" autocomplete="current-password" required>
+        <button type="submit">Open status page</button>
+      </div>
+      <p id="unlock-error" role="status"></p>
+    </form>
+    <noscript><p>Enable JavaScript to open this page.</p></noscript>
+  </main>"""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -239,6 +259,13 @@ def build(report=None):
       padding: .85rem 0; border-bottom: 1px solid var(--rule); font-size: .85rem; }}
     header p {{ margin: 0; color: var(--muted); }}
     header a {{ color: var(--green); font-weight: 650; text-underline-offset: .2em; }}
+    #unlock {{ max-width: 31rem; }}
+    #unlock label {{ display: block; margin-bottom: .35rem; font-size: .9rem; font-weight: 650; }}
+    .unlock-controls {{ display: flex; flex-wrap: wrap; gap: .55rem; }}
+    .unlock-controls input, .unlock-controls button {{ min-height: 2.65rem; font: inherit; padding: .4rem .65rem; border-radius: .22rem; }}
+    .unlock-controls input {{ flex: 1 1 12rem; min-width: 0; border: 1px solid #7a887d; background: white; color: inherit; }}
+    .unlock-controls button {{ border: 1px solid var(--green); color: white; background: var(--green); cursor: pointer; }}
+    #unlock-error {{ color: #8b3e22; font-size: .85rem; }}
     h1 {{ font: 400 clamp(2.1rem, 6vw, 3.1rem)/1.1 Georgia, serif; letter-spacing: -.035em; margin: 1.4rem 0 1.2rem; }}
     h2 {{ margin: 0; font-size: 1.15rem; font-weight: 680; }}
     .validation {{ padding: .85rem 1rem; border-left: 3px solid var(--rule); }}
@@ -277,7 +304,8 @@ def build(report=None):
   </style>
 </head>
 <body>
-  <main>
+  {prompt}
+  <main id="status"{hidden}>
     <header>
       <p>Warrington Talking Trails</p>
       <a href="https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit">Open master Sheet</a>
@@ -292,6 +320,47 @@ def build(report=None):
     <section class="published"><h2>Latest published changes</h2>{changes}</section>
   </main>
   <script type="module">
+    async function sha256Hex(bytes) {{
+      const hash = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+    }}
+    const unlock = document.querySelector("#unlock");
+    if (unlock) {{
+      const digest = unlock.dataset.digest;
+      const storageKey = "warrington-data-status";
+      let saved;
+      try {{ saved = sessionStorage.getItem(storageKey); }} catch {{}}
+      if (saved !== digest) {{
+        const form = document.querySelector("#unlock-form");
+        const field = document.querySelector("#status-password");
+        const feedback = document.querySelector("#unlock-error");
+        await new Promise(resolve => {{
+          form.addEventListener("submit", async event => {{
+            event.preventDefault();
+            try {{
+              if (await sha256Hex(new TextEncoder().encode(field.value)) !== digest) {{
+                feedback.textContent = "Incorrect password. Try again.";
+                field.select();
+                return;
+              }}
+              try {{ sessionStorage.setItem(storageKey, digest); }} catch {{}}
+              field.value = "";
+              resolve();
+            }} catch {{
+              feedback.textContent = "Could not check the password. Open this page over HTTPS.";
+            }}
+          }});
+        }});
+      }}
+      unlock.hidden = true;
+      const status = document.querySelector("#status");
+      status.hidden = false;
+      if (saved !== digest) {{
+        const heading = status.querySelector("h1");
+        heading.tabIndex = -1;
+        heading.focus();
+      }}
+    }}
     const nextCheck = document.querySelector("#next-sheet-check");
     if (nextCheck) {{
       const scheduled = Date.parse(nextCheck.dateTime);
@@ -321,9 +390,7 @@ def build(report=None):
             cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(10000)
           }});
           if (!response.ok) throw new Error("Sheet export unavailable");
-          const hash = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
-          const actual = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
-          return actual === expected;
+          return await sha256Hex(await response.arrayBuffer()) === expected;
         }}));
         const current = checks.every(Boolean);
         freshness.textContent = current
@@ -349,7 +416,7 @@ def main():
     if args.validation_report and args.validation_report.is_file():
         report = json.loads(args.validation_report.read_text(encoding="utf-8"))
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(build(report), encoding="utf-8")
+    args.output.write_text(build(report, os.environ.get("DATA_STATUS_PASSWORD")), encoding="utf-8")
 
 
 if __name__ == "__main__":
