@@ -151,7 +151,7 @@ def render_next_check(now):
     if next_check <= now:
         next_check += timedelta(days=1)
     time = display_datetime(next_check).replace("<time ", '<time id="next-sheet-check" ', 1)
-    return f'<p class="checked">Next scheduled validation {time}</p>'
+    return f'<p class="checked">Next scheduled release check {time}</p>'
 
 
 def render_validation(report):

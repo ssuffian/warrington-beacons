@@ -15,9 +15,10 @@ artifact. It contains `report.txt`, `report.json`, validation CSVs, generator
 logs and any valid candidates. Failure reports combine errors repeated across
 both API versions.
 
-Publication uses the separate, manually started **Prepare trail data release**
-workflow and its reviewed pull request. The daily check has read-only repository
-permissions and preserves published app data.
+After a scheduled check passes, the separate **Prepare trail data release**
+workflow validates a fresh snapshot and publishes changed v2 and v3 data. The
+daily check itself has read-only repository permissions. Running it manually
+reports validation results without starting a release.
 
 ## Enable the schedule
 

@@ -57,8 +57,9 @@ Keep older API majors and legacy URLs available for installed builds. Published
 schemas are immutable; breaking changes require a new major endpoint.
 
 Static website deployment publishes committed files under `server/`; it does
-not refresh the Sheet. Use **Prepare trail data release** to validate a snapshot
-and open a review pull request. Only the reviewed and merged snapshot is served.
+not regenerate app data. **Prepare trail data release** validates and publishes
+changed data after the scheduled daily check passes. Manual runs default to a
+review pull request. The site serves the merged snapshot.
 See the [data workflow](docs/data/master-sheet.md) for commands and ownership rules.
 
 ## Validation
