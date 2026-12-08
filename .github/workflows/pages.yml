@@ -44,7 +44,10 @@ jobs:
         timeout-minutes: 3
         run: python3 scripts/check_trail_data.py --output-dir "$RUNNER_TEMP/data-status-check"
       - name: Build app data status page
+        env:
+          DATA_STATUS_PASSWORD: ${{ secrets.DATA_STATUS_PASSWORD }}
         run: |
+          test -n "$DATA_STATUS_PASSWORD" || { echo "::error::Set the DATA_STATUS_PASSWORD Actions secret."; exit 1; }
           python3 scripts/build_data_status.py server/data-status/index.html \
             --validation-report "$RUNNER_TEMP/data-status-check/report.json"
       - uses: actions/upload-pages-artifact@v3
