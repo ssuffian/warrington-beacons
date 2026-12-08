@@ -1,16 +1,18 @@
 """Render the public status page for the committed v3 app data."""
 
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from html import escape
 import json
 from pathlib import Path
+import re
 from subprocess import check_output
 from zoneinfo import ZoneInfo
 
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DATA = "server/api/v3/trails.json"
+DAILY_CHECK = ROOT / ".github/workflows/check-trail-data.yml"
 GROUPS = {"landmarks": "Places", "trails": "Trails", "locations": "Locations"}
 LABELS = {
     "name": "Name",
@@ -133,16 +135,41 @@ def render_changes(previous, current):
     return "".join(sections) or "<p>No changes to show.</p>"
 
 
-def render_validation(report):
-    if report is None:
-        return '<section class="validation"><h2>Sheet check unavailable</h2></section>'
+def display_datetime(value):
+    eastern = value.astimezone(ZoneInfo("America/New_York"))
+    clock = eastern.strftime("%I:%M:%S %p %Z").lstrip("0")
+    return f'<time datetime="{eastern.isoformat()}">{eastern:%B} {eastern.day}, {eastern:%Y} at {clock}</time>'
 
-    checked = datetime.fromisoformat(report["checkedAt"]).astimezone(ZoneInfo("America/New_York"))
-    date = f"{checked:%B} {checked.day}, {checked:%Y}"
-    clock = checked.strftime("%I:%M %p %Z").lstrip("0")
-    time = f'<p class="checked">Checked <time datetime="{checked.isoformat()}">{date} at {clock}</time></p>'
+
+def render_next_check(now):
+    schedule = re.search(r"""(?m)^\s*- cron: ['"](\d{1,2}) (\d{1,2}) \* \* \*['"]""",
+                         DAILY_CHECK.read_text(encoding="utf-8"))
+    if schedule is None:
+        return ""
+    minute, hour = map(int, schedule.groups())
+    next_check = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if next_check <= now:
+        next_check += timedelta(days=1)
+    time = display_datetime(next_check).replace("<time ", '<time id="next-sheet-check" ', 1)
+    return f'<p class="checked">Next scheduled release check {time}</p>'
+
+
+def render_validation(report):
+    next_check = render_next_check(datetime.now(timezone.utc))
+    if report is None:
+        return f'<section class="validation"><h2>Sheet check unavailable</h2>{next_check}</section>'
+
+    checked = display_datetime(datetime.fromisoformat(report["checkedAt"]))
+    time = f'<p class="checked">Sheet checked {checked}</p>{next_check}'
+    if tabs := report.get("sheetTabs"):
+        time += (
+            f'<p id="sheet-freshness" class="checked" role="status" data-tabs="{escape(json.dumps(tabs))}">'
+            'Live Sheet comparison requires JavaScript.</p>'
+        )
     if report["status"] == "PASSED":
-        return f'<section class="validation"><h2>Sheet passed validation</h2>{time}</section>'
+        headings = {True: "Sheet matches published app data", False: "Sheet has unpublished changes"}
+        heading = headings.get(report.get("matchesPublished"), "Sheet passed validation")
+        return f'<section class="validation"><h2>{heading}</h2>{time}</section>'
 
     problems = {}
     for item in report["problems"]:
@@ -179,8 +206,7 @@ def build(report=None):
     ).splitlines()
     commit, timestamp = release.split()
     previous = load_snapshot(history[0].split()[0]) if history else {}
-    updated = datetime.fromisoformat(timestamp).astimezone(ZoneInfo("America/New_York"))
-    date = f"{updated:%B} {updated.day}, {updated:%Y}"
+    updated = display_datetime(datetime.fromisoformat(timestamp))
     changes = render_changes(previous, load_snapshot(commit))
     validation = render_validation(report)
     return f"""<!doctype html>
@@ -224,11 +250,48 @@ def build(report=None):
   <main>
     <header>
       <h1>App data changes</h1>
-      <p>Last updated <time datetime="{updated.isoformat()}">{date}</time></p>
+      <p>Last updated {updated}</p>
     </header>
     {validation}
     <section class="published"><h2>Latest published changes</h2>{changes}</section>
   </main>
+  <script type="module">
+    const nextCheck = document.querySelector("#next-sheet-check");
+    if (nextCheck) {{
+      const scheduled = Date.parse(nextCheck.dateTime);
+      const elapsed = Date.now() - scheduled;
+      if (elapsed >= 0) {{
+        const day = 24 * 60 * 60 * 1000;
+        const next = new Date(scheduled + (Math.floor(elapsed / day) + 1) * day);
+        nextCheck.dateTime = next.toISOString();
+        nextCheck.textContent = new Intl.DateTimeFormat("en-US", {{
+          timeZone: "America/New_York", month: "long", day: "numeric", year: "numeric",
+          hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short"
+        }}).format(next);
+      }}
+    }}
+    const freshness = document.querySelector("#sheet-freshness");
+    if (freshness) {{
+      freshness.textContent = "Checking for newer Sheet edits…";
+      try {{
+        const tabs = Object.entries(JSON.parse(freshness.dataset.tabs));
+        const checks = await Promise.all(tabs.map(async ([url, expected]) => {{
+          const response = await fetch(url, {{
+            cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(10000)
+          }});
+          if (!response.ok) throw new Error("Sheet export unavailable");
+          const hash = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+          const actual = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+          return actual === expected;
+        }}));
+        freshness.textContent = checks.every(Boolean)
+          ? "These results match the current Sheet."
+          : "The Sheet has changed since this check. These results reflect an earlier version.";
+      }} catch {{
+        freshness.textContent = "Could not check for newer Sheet edits.";
+      }}
+    }}
+  </script>
 </body>
 </html>
 """

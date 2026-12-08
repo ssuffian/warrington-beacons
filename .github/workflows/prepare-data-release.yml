@@ -12,63 +12,99 @@ on:
           - all
           - v3
           - v2
+      publish:
+        description: Publish immediately if both versions validate
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: [Check trail data daily]
+    types: [completed]
+    branches: [main]
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
+concurrency:
+  group: trail-data-release
+  cancel-in-progress: false
+
 jobs:
   prepare:
+    if: >-
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref_name == github.event.repository.default_branch) ||
+      (github.event.workflow_run.event == 'schedule' &&
+       github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
+    env:
+      BASE_BRANCH: ${{ github.event.repository.default_branch }}
+      API_VERSION: ${{ github.event_name == 'workflow_run' && 'all' || inputs.api_version }}
+      PUBLISH: ${{ github.event_name == 'workflow_run' || inputs.publish }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - name: Test master Sheet validation
         run: python3 -m unittest discover -s scripts -p 'test_master_sheet.py'
       - name: Install contract validator
         run: python3 -m pip install --disable-pip-version-check -r scripts/requirements-api-contract.txt
       - name: Generate and validate the release candidates
-        env:
-          API_VERSIONS: ${{ inputs.api_version == 'all' && 'v2 v3' || inputs.api_version }}
         run: |
+          if [[ "$PUBLISH" == true && "$API_VERSION" != all ]]; then
+            echo "::error::Automatic publication requires both supported API versions."
+            exit 1
+          fi
+          versions=("$API_VERSION")
+          if [[ "$API_VERSION" == all ]]; then versions=(v2 v3); fi
           python3 scripts/fetch_master_sheet.py 1Pl3uBhqcJbEpxifa4ko2-RpFK4rOT44P /tmp/warrington-master-csv
           # Every version must validate before any is staged, so one release never splits.
-          for version in $API_VERSIONS; do
+          for version in "${versions[@]}"; do
             python3 scripts/master_sheet.py /tmp/warrington-master-csv --kml server/talking-trails.kml --api-version "$version" --output-dir "/tmp/warrington-master-validation/$version"
+            python3 scripts/validate_api_contract.py "server/api/$version/schema.json" "/tmp/warrington-master-validation/$version/candidate.json"
           done
-      - name: Stage the selected API versions
-        env:
-          API_VERSIONS: ${{ inputs.api_version == 'all' && 'v2 v3' || inputs.api_version }}
-        run: |
-          for version in $API_VERSIONS; do
+          for version in "${versions[@]}"; do
             test -d "server/api/$version"
             cp "/tmp/warrington-master-validation/$version/candidate.json" "server/api/$version/trails.json"
             cp server/talking-trails.kml "server/api/$version/talking-trails.kml"
-            python3 scripts/validate_api_contract.py "server/api/$version/schema.json" "server/api/$version/trails.json"
+            git add -- "server/api/$version/trails.json" "server/api/$version/talking-trails.kml"
           done
-          python3 scripts/build_image_library.py
-      - name: Open a review pull request
+      - name: Record the release and publish when requested
         env:
           GH_TOKEN: ${{ github.token }}
-          API_VERSION: ${{ inputs.api_version }}
         run: |
-          if [ -z "$(git status --porcelain -- server)" ]; then
+          if git diff --cached --quiet; then
             echo "No published data changed."
             exit 0
           fi
-          branch="data-release-${API_VERSION}-${{ github.run_id }}"
+          base=$(git rev-parse HEAD)
+          branch="data-release-${API_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add server
           git commit -m "Prepare $API_VERSION trail data release"
           git push origin "$branch"
-          cat > /tmp/data-release-pr.md <<EOF
-          This pull request contains a validated $API_VERSION data snapshot generated from the master spreadsheet and the committed KML.
-
-          Review the JSON and KML changes before merging. Merging publishes the committed snapshot; later spreadsheet edits will not change the live server until another release pull request is generated and merged.
-          EOF
-          gh pr create \
-            --base "${{ github.event.repository.default_branch }}" \
+          body="$RUNNER_TEMP/data-release-pr.md"
+          echo "Validated $API_VERSION data snapshot generated from the master spreadsheet and committed KML." > "$body"
+          if [[ "$PUBLISH" == true ]]; then
+            echo "This release is set to publish automatically after validation." >> "$body"
+          else
+            echo "Review the JSON and KML changes before merging to publish this snapshot." >> "$body"
+          fi
+          pr=$(gh pr create \
+            --base "$BASE_BRANCH" \
             --head "$branch" \
             --title "Prepare $API_VERSION trail data release" \
-            --body-file /tmp/data-release-pr.md
+            --body-file "$body")
+          echo "$pr"
+          if [[ "$PUBLISH" == true ]]; then
+            remote_base=$(git ls-remote origin "refs/heads/$BASE_BRANCH" | cut -f1)
+            if [[ "$remote_base" != "$base" ]]; then
+              echo "::error::The default branch changed during validation. Rerun the release against the new base."
+              exit 1
+            fi
+            gh pr merge "$pr" --squash --match-head-commit "$(git rev-parse HEAD)"
+            # A merge made with GITHUB_TOKEN does not trigger the usual push workflow.
+            gh workflow run pages.yml --ref "$BASE_BRANCH"
+          fi

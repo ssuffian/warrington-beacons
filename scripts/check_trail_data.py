@@ -4,6 +4,7 @@ import argparse
 import csv
 from datetime import datetime, timezone
 from email.message import EmailMessage
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import shutil
 
+from fetch_master_sheet import tab_urls
 from master_sheet import ROOT, tables
 from validate_api_contract import validate_document
 
@@ -84,7 +86,7 @@ def check_snapshot(source, kml, output):
     return problems
 
 
-def write_report(output, problems, run_url=''):
+def write_report(output, problems, run_url='', *, sheet_tabs=None, matches_published=None):
     status = 'FAILED' if problems else 'PASSED'
     checked_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
     lines = [f'Trail data check: {status}',
@@ -113,6 +115,10 @@ def write_report(output, problems, run_url=''):
     output.mkdir(parents=True, exist_ok=True)
     (output/'report.txt').write_text(text)
     report = {'status': status, 'checkedAt': checked_at, 'problems': problems}
+    if sheet_tabs is not None:
+        report['sheetTabs'] = sheet_tabs
+    if matches_published is not None:
+        report['matchesPublished'] = matches_published
     (output/'report.json').write_text(json.dumps(report, indent=2)+'\n')
     (output/'report.md').write_text('```text\n'+text.replace('```', "'''")+'```\n')
     return text
@@ -161,6 +167,7 @@ def main():
         parser.error('Source must be outside the generated v2/v3 output folders')
     for version in VERSIONS:
         shutil.rmtree(output/version, ignore_errors=True)
+    sheet_tabs = matches_published = None
     try:
         if args.source is None:
             shutil.rmtree(source, ignore_errors=True)
@@ -169,13 +176,23 @@ def main():
             (output/'download.log').write_text(result.stdout+result.stderr)
             if result.returncode:
                 raise ValueError('Sheet download failed. '+result.stderr.strip())
+            sheet_tabs = {
+                url: sha256((source/f'{tab}.csv').read_bytes()).hexdigest()
+                for tab, url in tab_urls(args.sheet_id).items()
+            }
         problems = check_snapshot(source, args.kml, output)
+        if not problems:
+            matches_published = all(
+                json.loads((output/version/'candidate.json').read_text())
+                == json.loads((ROOT/'server/api'/version/'trails.json').read_text())
+                for version in VERSIONS
+            )
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
         problems = [{'version': 'v2/v3', 'stage': 'Input/runtime', 'record': 'Snapshot',
                      'issue': str(exc), 'source': ''}]
     repo, run_id = os.environ.get('GITHUB_REPOSITORY'), os.environ.get('GITHUB_RUN_ID')
     run_url = f'https://github.com/{repo}/actions/runs/{run_id}' if repo and run_id else ''
-    report = write_report(output, problems, run_url)
+    report = write_report(output, problems, run_url, sheet_tabs=sheet_tabs, matches_published=matches_published)
     print(report)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:

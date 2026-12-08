@@ -106,11 +106,11 @@ v2 and v3 from the same Sheet snapshot. Never repoint a released app to a moving
 `latest` endpoint, and never overwrite an older major version with a breaking
 schema.
 
-Never publish spreadsheet edits automatically or regenerate served JSON during
-an ordinary site deployment. Use the manually started **Prepare trail data
-release** workflow to validate an existing API major and open a review pull
-request. The committed snapshot is published only after that pull request is
-reviewed and merged. Add a new major version to the workflow only after its
+An ordinary site deployment must never regenerate served app JSON. After a
+successful scheduled daily check, **Prepare trail data release** validates both
+supported majors from a fresh Sheet snapshot, records changed data in a pull
+request, and publishes only after validation and merge succeed. A manual run
+opens a review pull request by default. Add a new major version only after its
 generator, fixtures, both apps and `server/api/versions.json` are ready.
 
 Treat `server/api/vN/schema.json` and its documented cross-record invariants as

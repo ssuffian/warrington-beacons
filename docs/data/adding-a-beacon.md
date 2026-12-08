@@ -72,22 +72,23 @@ per tour. A standalone sign needs only its Beacons row.
 Set completed rows to Approved. Set ready signs to Active. Every Beacons row,
 including Draft and Retired rows, requires approval for release validation.
 
-**Publish through GitHub Actions:**
+**Publish through GitHub Actions**
 
 1. Commit any new KML points and image files to the repository. Save the final
    edits in the shared Sheet.
-2. Open **GitHub > Actions > Prepare trail data release > Run workflow**.
-   Select API version **all**, then run it.
-3. The workflow downloads the Sheet and validates v2 and v3 against the KML.
-   If it fails, fix the reported errors and rerun it.
-4. Open the generated pull request. Review the changes and merge it.
-5. Confirm **Deploy server files to Pages** succeeds. The apps download the
+2. The scheduled release publishes changed data after both versions pass
+   validation. For an earlier attempt, open **GitHub > Actions > Prepare
+   trail data release > Run workflow**, select API version **all**, and
+   select **Publish immediately**. Leave that option off to review a PR
+   before publishing.
+3. Check [App data changes](https://trails.warringtoneac.org/data-status/) for
+   validation errors or the latest published changes.
+4. Confirm **Deploy server files to Pages** succeeds. The apps download the
    published data from their pinned API endpoint, currently `/api/v3/trails.json`.
-6. Reopen both apps with network access. Check that Bees appears with the
+5. Reopen both apps with network access. Check that Bees appears with the
    expected image and content, and is stop 2 on the Green Trail.
 
 **Daily check:** [Check trail data daily](daily-data-check.md) validates the Sheet
-and can email failures once configured. Enable it by merging the workflow to
-main. Publication follows the manual release steps above.
+and can email failures once configured.
 
 See [Master Sheet workflow](master-sheet.md) for validation commands.
