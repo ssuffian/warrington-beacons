@@ -5,6 +5,7 @@ from urllib.parse import quote
 from urllib.request import urlopen
 
 TABS = ("Beacons", "Locations", "Trails", "Stop Content")
+SHEET_ID = "1Pl3uBhqcJbEpxifa4ko2-RpFK4rOT44P"
 
 
 def tab_urls(sheet_id):

@@ -14,11 +14,10 @@ import subprocess
 import sys
 import shutil
 
-from fetch_master_sheet import tab_urls
+from fetch_master_sheet import SHEET_ID, tab_urls
 from master_sheet import ROOT, tables
 from validate_api_contract import validate_document
 
-SHEET_ID = '1Pl3uBhqcJbEpxifa4ko2-RpFK4rOT44P'
 VERSIONS = ('v2', 'v3')
 
 
