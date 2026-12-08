@@ -88,7 +88,7 @@ including Draft and Retired rows, requires approval for release validation.
 5. Reopen both apps with network access. Check that Bees appears with the
    expected image and content, and is stop 2 on the Green Trail.
 
-**Daily check:** [Check trail data daily](daily-data-check.md) validates the Sheet
+**Scheduled check:** [Check trail data](daily-data-check.md) validates the Sheet
 and can email failures once configured.
 
 See [Master Sheet workflow](master-sheet.md) for validation commands.

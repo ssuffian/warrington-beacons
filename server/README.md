@@ -109,7 +109,7 @@ app inclusion, beacon configuration and directional wording.
 `scripts/master_sheet.py` validates the workbook and KML together and generates
 the atomic `warrington-trails.json` consumed by both apps.
 **Prepare trail data release** does the same from the public Sheet tabs. It
-publishes a validated snapshot after the scheduled daily check passes and
+publishes a validated snapshot after a scheduled check passes and
 records the change in a pull request. Manual runs open a review pull request
 by default.
 

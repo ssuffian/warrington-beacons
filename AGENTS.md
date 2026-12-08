@@ -107,7 +107,7 @@ v2 and v3 from the same Sheet snapshot. Never repoint a released app to a moving
 schema.
 
 An ordinary site deployment must never regenerate served app JSON. After a
-successful scheduled daily check, **Prepare trail data release** validates both
+successful scheduled check, **Prepare trail data release** validates both
 supported majors from a fresh Sheet snapshot, records changed data in a pull
 request, and publishes only after validation and merge succeed. A manual run
 opens a review pull request by default. Add a new major version only after its

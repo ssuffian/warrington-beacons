@@ -1,8 +1,11 @@
-# Daily trail data check
+# Scheduled trail data check
 
-**Check trail data daily** downloads the public Sheet once a day at 13:23 UTC
-(8:23 a.m. Eastern Standard Time; 9:23 a.m. Eastern Daylight Time).
-It can also be started from GitHub Actions with **Run workflow**.
+**Check trail data** downloads the public Sheet at :23 and :53 every hour.
+If the tabs and repository match the last completed check on the status page,
+the run ends before validation or deployment. A previously blocked Sheet
+needs another full check when the Sheet or repository changes. A validated
+release that has yet to reach production is retried. Choose **Run workflow**
+and **Validate even when the Sheet has not changed** for a fresh report.
 
 The check uses one snapshot for v2 and v3. It runs the release generator's
 Sheet/KML checks, then validates each successful candidate against its published
@@ -17,7 +20,7 @@ both API versions.
 
 After a scheduled check passes, the separate **Prepare trail data release**
 workflow validates a fresh snapshot and publishes changed v2 and v3 data. The
-daily check itself has read-only repository permissions. Running it manually
+validation job itself has read-only repository permissions. Running it manually
 reports validation results without starting a release.
 
 ## Enable the schedule
@@ -51,8 +54,9 @@ log. GitHub's own Actions email notifications can cover those failures; enable
 [GitHub notification settings](https://github.com/settings/notifications).
 See [GitHub's notification instructions](https://docs.github.com/en/subscriptions-and-notifications/how-tos/managing-github-actions-notifications).
 
-Run **Check trail data daily** manually after configuring email to verify the
-actual report and delivery. Keep credentials in GitHub secrets.
+Run **Check trail data** manually with **Validate even when the Sheet has not
+changed** after configuring email to verify the report and delivery. Keep
+credentials in GitHub secrets.
 
 ## Run locally
 
