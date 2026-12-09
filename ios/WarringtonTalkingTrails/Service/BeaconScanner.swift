@@ -10,14 +10,16 @@ import CoreLocation
 // handling can be exercised without real radio (see FakeBeacon below).
 struct RangedBeacon: Identifiable {
     let minor: Int
+    let major: Int?
     let accuracy: Double          // estimated meters; < 0 means unknown/very far
     let proximityDescription: String
     let timestamp: Date
 
     var id: Int { minor }
 
-    init(minor: Int, accuracy: Double, proximityDescription: String, timestamp: Date = Date()) {
+    init(minor: Int, major: Int? = nil, accuracy: Double, proximityDescription: String, timestamp: Date = Date()) {
         self.minor = minor
+        self.major = major
         self.accuracy = accuracy
         self.proximityDescription = proximityDescription
         self.timestamp = timestamp
@@ -33,6 +35,7 @@ struct RangedBeacon: Identifiable {
         @unknown default: proximity = "UNKNOWN"
         }
         self.init(minor: beacon.minor.intValue,
+                  major: beacon.major.intValue,
                   accuracy: beacon.accuracy,
                   proximityDescription: proximity,
                   timestamp: beacon.timestamp)
@@ -99,13 +102,13 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
     // applied on the main thread like every other locationManager touch.
     func updateBeaconRegions(_ regions: [(uuid: String, major: CLBeaconMajorValue)]) {
         DispatchQueue.main.async {
-            let newConstraints = regions.compactMap { region -> CLBeaconIdentityConstraint? in
+            let newConstraints = Array(Set(regions.compactMap { region -> CLBeaconIdentityConstraint? in
                 guard let uuid = UUID(uuidString: region.uuid) else {
                     print("BeaconScanner: ignoring unparseable uuid \(region.uuid)")
                     return nil
                 }
                 return CLBeaconIdentityConstraint(uuid: uuid, major: region.major)
-            }
+            }))
             if self.scanning {
                 self.constraints.forEach { self.locationManager.stopRangingBeacons(satisfying: $0) }
                 newConstraints.forEach { self.locationManager.startRangingBeacons(satisfying: $0) }
@@ -155,7 +158,7 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
     }
 
     private func process(_ beacon: RangedBeacon) {
-
+        guard landmarkService.getLandmarkByBeaconMinor(beacon.minor, major: beacon.major) != nil else { return }
         let beaconId = beacon.minor
 
         // increase the seen count
@@ -173,7 +176,7 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
                 if enoughTimeSinceLastNotification(beacon: beacon) {
                     print("\(beaconId) is new")
                     lastNearbyBeaconId = beaconId
-                    UserData.shared.updateLocation(minor: beaconId)  // update UI (should be using protcol)
+                    UserData.shared.updateLocation(minor: beaconId, major: beacon.major)
                     beaconSeenCount.removeAll()  // reset the count
                 }
 

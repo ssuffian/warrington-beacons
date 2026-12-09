@@ -28,8 +28,8 @@ android {
         applicationId = "org.warringtontownship.talkingtrails"
         minSdk = 31
         targetSdk = 36
-        versionCode = 17
-        versionName = "2026.11.11"
+        versionCode = 18
+        versionName = "2026.12.9"
     }
 
     signingConfigs {

@@ -24,17 +24,16 @@ builds add a fifth **Beacons** tab listing every beacon in range with distances
 The app pins the version 3 JSON and KML contracts on the project's hosted site:
 
 ```
-https://trails.warringtoneac.org/api/v3/trails.json
-https://trails.warringtoneac.org/api/v3/talking-trails.kml
+https://trails.warringtoneac.org/api/v4/trails.json
+https://trails.warringtoneac.org/api/v4/talking-trails.kml
 ```
 
 The base URL lives in `Info.plist` under `base_url_string` (read by
 `Service/Utils.swift`). The JSON decodes into `Model/` structs (`WarringtonTalkingTrailsData` =
-`locations[]` + `landmarks[]` + `trails[]`), mirroring the Android models. In v3 a
-landmark `id` is the stable string `recordKey` (e.g. `"EAC-2"`), and the optional
-`beaconMinor` is the iBeacon **minor** that identifies it
-(`LandmarkService.getLandmarkByBeaconMinor`). Places without `beaconMinor` still appear on
-maps and lists and can be tour stops, but no beacon ever matches them. Each trail's
+`locations[]` + `landmarks[]` + `trails[]`), mirroring the Android models. A
+landmark `id` is its stable `recordKey`. A physical beacon is matched using its
+`beaconMajor` and `beaconMinor`. Beacon-free places still appear on maps, lists,
+and tours. Each trail's
 `boundaryCoordinates[].landmarkId` lists its tour stops in tour order. A trail may also
 carry optional beacon-free `start`/`end` points (`{latitude, longitude, distance,
 directions}`): they are drawn as flag markers on the trail and tour maps, can be tapped
@@ -93,9 +92,8 @@ The maps remain `UIViewRepresentable`-wrapped MapKit (the correct approach — S
 iOS ranges **iBeacon** natively through CoreLocation (the RadBeacon E4 units on the
 trail broadcast both iBeacon for iOS and AltBeacon for Android):
 
-- Constraints come from each downloaded JSON file's `site` section. Both locations
-  use iBeacon UUID `035a0617-0875-4cc7-a29c-be0caa8f557c`; Lions Pride uses major
-  `17` and US-202 uses major `20`.
+- Ranging uses distinct iBeacon UUID and Major pairs. The UUID comes from the
+  beacon's location and the Major comes from the landmark record.
 - Ranging runs only while the Park Map, an active tour, or the debug Beacons tab is
   showing (start/stop in `onAppear`/`onDisappear`). Requires when-in-use location
   permission; a denial shows an alert pointing to Settings.

@@ -72,6 +72,7 @@ python3 scripts/validate_app_builds.py
 python3 scripts/validate_api_contract.py server/api/v1/schema.json server/api/v1/trails.json server/warrington-trails.json
 python3 scripts/validate_api_contract.py server/api/v2/schema.json server/api/v2/trails.json
 python3 scripts/validate_api_contract.py server/api/v3/schema.json server/api/v3/trails.json
+python3 scripts/validate_api_contract.py server/api/v4/schema.json server/api/v4/trails.json
 ```
 
 See [the script index](scripts/README.md) for data tooling and tests, and the

@@ -1,4 +1,4 @@
-"""Check one Sheet snapshot against v2/v3 and write a detailed review report."""
+"""Check one Sheet snapshot against the release contracts and write a review report."""
 
 import argparse
 import csv
@@ -17,7 +17,7 @@ from fetch_master_sheet import SHEET_ID, tab_hashes
 from master_sheet import ROOT, tables
 from validate_api_contract import validate_document
 
-VERSIONS = ('v2', 'v3')
+VERSIONS = ('v4',)
 
 
 def source_details(source, record, issue):
@@ -50,10 +50,10 @@ def source_details(source, record, issue):
     return ''
 
 
-def check_snapshot(source, kml, output):
-    """Use the release generator and frozen contracts, checking both versions."""
+def check_snapshot(source, kml, output, versions=VERSIONS):
+    """Use the release generator and frozen contracts."""
     problems = []
-    for version in VERSIONS:
+    for version in versions:
         directory = output/version
         result = subprocess.run(
             [sys.executable, str(ROOT/'scripts/master_sheet.py'), str(source),
@@ -84,17 +84,17 @@ def check_snapshot(source, kml, output):
     return problems
 
 
-def write_report(output, problems, run_url='', *, sheet_tabs=None, matches_published=None):
+def write_report(output, problems, run_url='', *, sheet_tabs=None, matches_published=None, versions=VERSIONS):
     status = 'FAILED' if problems else 'PASSED'
     checked_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
     lines = [f'Trail data check: {status}',
              f'Checked: {checked_at}',
-             'API versions: v2 and v3',
+             'API versions: '+', '.join(versions),
              'Published data: unchanged. This check creates no release pull request.', '']
     if run_url:
         lines.extend([f'Workflow run: {run_url}', ''])
     if not problems:
-        lines.append('Both versions passed Sheet/KML validation and their published JSON contracts.')
+        lines.append('The snapshot passed Sheet/KML validation and the selected JSON contracts.')
     else:
         # One editor mistake often affects both versions; show it once.
         grouped = {}
@@ -162,7 +162,7 @@ def main():
     source = args.source or output/'sheet'
     # Avoid stale CSV/candidate reports when reusing an output directory.
     if args.source and any(source.resolve().is_relative_to(output/version) for version in VERSIONS):
-        parser.error('Source must be outside the generated v2/v3 output folders')
+        parser.error('Source must be outside the generated API output folders')
     for version in VERSIONS:
         shutil.rmtree(output/version, ignore_errors=True)
     sheet_tabs = matches_published = None
@@ -185,7 +185,7 @@ def main():
                 for version in VERSIONS
             )
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
-        problems = [{'version': 'v2/v3', 'stage': 'Input/runtime', 'record': 'Snapshot',
+        problems = [{'version': '/'.join(VERSIONS), 'stage': 'Input/runtime', 'record': 'Snapshot',
                      'issue': str(exc), 'source': ''}]
     repo, run_id = os.environ.get('GITHUB_REPOSITORY'), os.environ.get('GITHUB_RUN_ID')
     run_url = f'https://github.com/{repo}/actions/runs/{run_id}' if repo and run_id else ''

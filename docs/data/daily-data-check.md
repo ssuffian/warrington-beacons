@@ -7,7 +7,7 @@ needs another full check when the Sheet or repository changes. A validated
 release that has yet to reach production is retried. Choose **Run workflow**
 and **Validate even when the Sheet has not changed** for a fresh report.
 
-The check uses one snapshot for v2 and v3. It runs the release generator's
+The check validates one v4 snapshot. It runs the release generator's
 Sheet/KML checks, then validates each successful candidate against its published
 JSON schema and cross-record rules. The report includes all reported failures,
 the affected API versions and, where available, the Sheet row, current value
@@ -15,11 +15,10 @@ and correction. A failed generation leaves that version's schema check pending.
 
 Read the result in the workflow summary or download the **trail-data-check**
 artifact. It contains `report.txt`, `report.json`, validation CSVs, generator
-logs and any valid candidates. Failure reports combine errors repeated across
-both API versions.
+logs and any valid candidates.
 
 After a scheduled check passes, the separate **Prepare trail data release**
-workflow validates a fresh snapshot and publishes changed v2 and v3 data. The
+workflow validates a fresh snapshot and publishes changed v4 data. The
 validation job itself has read-only repository permissions. Running it manually
 reports validation results without starting a release.
 

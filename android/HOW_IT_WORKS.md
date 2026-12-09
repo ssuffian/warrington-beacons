@@ -49,7 +49,7 @@ The app has **no local database and no backend of its own**. On launch it downlo
 single JSON file:
 
 ```
-https://trails.warringtoneac.org/api/v3/trails.json
+https://trails.warringtoneac.org/api/v4/trails.json
 ```
 
 served from GitHub Pages (see README for the hosting/DNS setup and the messy
@@ -77,30 +77,22 @@ account-ownership history). The file contains three top-level arrays (mapped in
   maps draw them as "Trail start" / "Trail end"; a forward tour begins at the start and
   a reverse tour at the end when present (see `ui/trailtours/TourPlan.kt`).
 
-**Key invariant:** beacons are matched to places by `beaconMinor`, never by `id`, and
-`beaconMinor` values are unique across both locations. When the scanner reports "beacon
-minor 1002 is closest," the app looks up the landmark whose `beaconMinor` is 1002
-(`TrailRepository.getLandmarkByBeaconMinor`) — it doesn't need to know which location
-the beacon belongs to. A place with no `beaconMinor` is never matched. That mapping is maintained by hand when programming beacons (see README
-§Beacon Programming).
+The app matches a beacon using its `beaconMajor` and `beaconMinor`.
+Minors are unique across locations. A beacon-free place does not have a Major
+or Minor. Enter both numbers in the Sheet when programming hardware.
 
 Content updates (new landmarks, reworded descriptions, photos, for either location)
-therefore require **no app release** when they still satisfy the v3 schema. Run the
-manual data-release workflow and merge its reviewed snapshot; both mobile apps then
-receive the same `/api/v3/` data.
+can publish through the data-release workflow when they satisfy the v4 schema.
 
 ## How beacon detection works
 
 - Hardware: RadBeacon E4 units at both locations broadcasting **AltBeacon** (Android)
-  and **iBeacon** (iOS) frames, all sharing UUID `035a0617-...`; the major code is
-  per-location (`17` Lions Pride, `20` US202), and minor = the landmark's `beaconMinor`.
+  and **iBeacon** (iOS) frames. The UUIDs come from the location and the Major
+  and Minor come from the beacon's landmark record.
 - `beacon/BeaconScanner.kt` wraps the [AltBeacon Android library]. It's a Hilt
-  `@Singleton` shared by all screens. Rather than a single `Region`, it ranges **one
-  AltBeacon region per location** (same UUID, each location's own major code, built
-  from `TrailRepository.getBeaconRegions()`), smooths RSSI with an `ArmaRssiFilter`, and
-  exposes two `StateFlow`s:
-  - `closestBeaconMinorCode: Int?` — minor of the nearest beacon **across all regions**
-    (drives tour auto-advance and Park Map auto-popup),
+  `@Singleton` shared by all screens. It ranges each distinct UUID and Major
+  pair from `TrailRepository.getBeaconRegions()` and smooths RSSI with an
+  `ArmaRssiFilter`. Beacon detection is available through:
   - `detectedBeacons: List<DetectedBeacon>` — all in-range beacons from every region,
     with distance estimates, sorted nearest first (drives the Settings diagnostic
     list).
@@ -331,8 +323,7 @@ to the radio. Three things to know:
 
 For radio-level testing on a real phone, use a transmitter app such as Beacon Scope (by
 the AltBeacon library's author) with an AltBeacon layout, UUID
-`035a0617-0875-4cc7-a29c-be0caa8f557c`, major `17` (Lions Pride) or `20` (US202),
-minor = the landmark's `beaconMinor`.
+from the location, and the landmark's `beaconMajor` and `beaconMinor`.
 
 ## Things that are intentionally simple (don't be surprised)
 

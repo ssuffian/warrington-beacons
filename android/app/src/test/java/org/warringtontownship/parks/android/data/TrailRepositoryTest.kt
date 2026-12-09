@@ -43,10 +43,28 @@ class TrailRepositoryTest {
     }
 
     @Test
-    fun `pins network data to API version three`() {
-        assertEquals("v3", TrailsApiContract.VERSION)
-        assertEquals("api/v3/trails.json", TrailsApiContract.DATA_PATH)
-        assertEquals("api/v3/talking-trails.kml", TrailsApiContract.KML_PATH)
+    fun `pins network data to API version four`() {
+        assertEquals("v4", TrailsApiContract.VERSION)
+        assertEquals("api/v4/trails.json", TrailsApiContract.DATA_PATH)
+        assertEquals("api/v4/talking-trails.kml", TrailsApiContract.KML_PATH)
+    }
+
+    @Test
+    fun `ranges and matches different Majors within Upper Nike Park`() = runBlocking {
+        val api = object : TrailsApiService {
+            override suspend fun getTrailKml(): okhttp3.ResponseBody = throw java.io.IOException("Offline KML")
+            override suspend fun getTrailsData(): TrailsData = Gson().fromJson(
+                File("../../server/api/v4/trails.json").readText(), TrailsData::class.java,
+            )
+        }
+        val repo = TrailRepository(api)
+        repo.loadData()
+        val nike = repo.getLocations().first { it.id == "upper-nike-park" }
+        assertTrue(BeaconRegion(nike.iBeaconUUID, 6000) in repo.getBeaconRegions())
+        assertTrue(BeaconRegion(nike.iBeaconUUID, 20) in repo.getBeaconRegions())
+        assertEquals("LP-25", repo.getLandmarkByBeaconMinor(6001, 6000)?.id)
+        assertEquals("EAC-5", repo.getLandmarkByBeaconMinor(4, 20)?.id)
+        assertNull(repo.getLandmarkByBeaconMinor(6001, 20))
     }
 
     @Test

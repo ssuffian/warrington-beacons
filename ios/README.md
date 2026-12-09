@@ -16,8 +16,8 @@ copy and submission checklist.
 
 --
 
-[Versioned JSON Data](https://trails.warringtoneac.org/api/v3/trails.json) and
-[KML routes](https://trails.warringtoneac.org/api/v3/talking-trails.kml). The
+[Versioned JSON Data](https://trails.warringtoneac.org/api/v4/trails.json) and
+[KML routes](https://trails.warringtoneac.org/api/v4/talking-trails.kml). The
 app is pinned to API contract v3; `base_url_string` in
 `WarringtonTalkingTrails/Info.plist` supplies the host.
 

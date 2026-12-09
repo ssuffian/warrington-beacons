@@ -12,7 +12,8 @@ when the JSON or KML contract has a breaking change.
 | --- | --- | --- | --- | --- |
 | v1 | Legacy production | `/api/v1/trails.json` | `/api/v1/talking-trails.kml` | Numeric trail ID plus KML `trailGroupId` |
 | v2 | Supported | `/api/v2/trails.json` | `/api/v2/talking-trails.kml` | Unified string Trail ID; route-only trails allowed |
-| v3 | Current | `/api/v3/trails.json` | `/api/v3/talking-trails.kml` | Places keyed by recordKey with optional `beaconMinor`; stops without beacons; trail start/end points |
+| v3 | Supported | `/api/v3/trails.json` | `/api/v3/talking-trails.kml` | Places keyed by recordKey with optional `beaconMinor`; stops without beacons; trail start/end points |
+| v4 | Current | `/api/v4/trails.json` | `/api/v4/talking-trails.kml` | v3 places and trails, with Major and Minor stored together on each active beacon |
 
 Each published version has a machine-readable JSON Schema at
 `/api/vN/schema.json`. For v1, see `/api/v1/schema.json`. The release workflow

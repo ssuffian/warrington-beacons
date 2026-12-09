@@ -26,8 +26,8 @@ class LandmarkService {
     // keep the merge single-threaded.
     private let queue = DispatchQueue(label: "landmarkService.processData")
 
-    // Site sections by beacon major, merged across parks the same way landmarks
-    // are; they carry the beacon UUIDs BeaconScanner ranges.
+    private var locationsById = [String: TrailLocation]()
+    // Legacy single-park responses still carry a site-wide Major.
     private var sitesByMajor = [Int: Site]()
 
     // Merges a park's data into what is already loaded (a re-fetch of the same
@@ -37,25 +37,11 @@ class LandmarkService {
         queue.sync {
             if let locations = data.locations {
                 for location in locations {
-                    sitesByMajor[location.beaconMajorCode] = Site(
-                        boundaryCoordinates: [],
-                        iBeaconUUID: location.iBeaconUUID,
-                        altBeaconUUID: location.altBeaconUUID,
-                        beaconMajorCode: location.beaconMajorCode
-                    )
+                    locationsById[location.id] = location
                 }
             } else if let site = data.site {
                 sitesByMajor[site.beaconMajorCode] = site
             }
-            // Ranging is driven by the site sections rather than a hardcoded
-            // list, so a new park needs no app update. CoreLocation only sees
-            // iBeacon frames — altBeaconUUID stays Android-only.
-            BeaconScanner.shared.updateBeaconRegions(
-                sitesByMajor.values.map {
-                    (uuid: $0.iBeaconUUID, major: CLBeaconMajorValue($0.beaconMajorCode))
-                }
-            )
-
             var newLandmarks = data.landmarks
             for index in newLandmarks.indices {
                 newLandmarks[index].imageBase = imageBase
@@ -93,6 +79,21 @@ class LandmarkService {
                 landmarksByName[landmark.name] = landmark
                 landmarksByCategory[landmark.category]?.append(landmark)
             }
+
+            // CoreLocation ranges iBeacon frames. Each beacon supplies its
+            // Major, and its location supplies the UUID.
+            let beaconRegions = landmarks.compactMap { landmark -> (uuid: String, major: CLBeaconMajorValue)? in
+                guard landmark.beaconMinor != nil, let id = landmark.location,
+                      let location = locationsById[id],
+                      let major = landmark.beaconMajor ?? location.beaconMajorCode,
+                      let majorValue = CLBeaconMajorValue(exactly: major) else { return nil }
+                return (location.iBeaconUUID, majorValue)
+            }
+            let legacyRegions = sitesByMajor.values.compactMap { site -> (uuid: String, major: CLBeaconMajorValue)? in
+                guard let major = CLBeaconMajorValue(exactly: site.beaconMajorCode) else { return nil }
+                return (site.iBeaconUUID, major)
+            }
+            BeaconScanner.shared.updateBeaconRegions(beaconRegions + legacyRegions)
 
             trailsById.removeAll()
             for index in 0..<trails.count {
@@ -133,8 +134,11 @@ class LandmarkService {
 
     /// The place broadcast by the beacon with this Minor. Places without a
     /// beaconMinor are never returned.
-    func getLandmarkByBeaconMinor(_ minor: Int) -> Landmark? {
-        return landmarksByBeaconMinor[minor]
+    func getLandmarkByBeaconMinor(_ minor: Int, major: Int? = nil) -> Landmark? {
+        guard let landmark = landmarksByBeaconMinor[minor] else { return nil }
+        guard let major else { return landmark }
+        let locationMajor = landmark.location.flatMap { locationsById[$0]?.beaconMajorCode }
+        return (landmark.beaconMajor ?? locationMajor) == major ? landmark : nil
     }
 
     func getTrailById(id: String) -> Trail? {

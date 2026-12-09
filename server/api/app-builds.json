@@ -1,8 +1,39 @@
 {
-  "updatedAt": "2026-11-11",
+  "updatedAt": "2026-12-09",
   "manifestVersion": 1,
   "currentBuilds": {
     "ios": {
+      "appId": "org.warringtontownship.lionspride",
+      "version": "2.2.0",
+      "build": "20261209.1",
+      "apiVersion": "v4",
+      "status": "readyForUpload",
+      "data": "https://trails.warringtoneac.org/api/v4/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v4/talking-trails.kml"
+    },
+    "android": {
+      "appId": "org.warringtontownship.talkingtrails",
+      "version": "2026.12.9",
+      "build": "18",
+      "apiVersion": "v4",
+      "status": "readyForUpload",
+      "data": "https://trails.warringtoneac.org/api/v4/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v4/talking-trails.kml"
+    }
+  },
+  "history": [
+    {
+      "platform": "android",
+      "appId": "org.warringtontownship.talkingtrails",
+      "version": "2026.11.11",
+      "build": "17",
+      "apiVersion": "v3",
+      "status": "readyForUpload",
+      "data": "https://trails.warringtoneac.org/api/v3/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml"
+    },
+    {
+      "platform": "ios",
       "appId": "org.warringtontownship.lionspride",
       "version": "2.1.0",
       "build": "20261004.1",
@@ -11,17 +42,6 @@
       "data": "https://trails.warringtoneac.org/api/v3/trails.json",
       "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml"
     },
-    "android": {
-      "appId": "org.warringtontownship.talkingtrails",
-      "version": "2026.11.11",
-      "build": "17",
-      "apiVersion": "v3",
-      "status": "readyForUpload",
-      "data": "https://trails.warringtoneac.org/api/v3/trails.json",
-      "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml"
-    }
-  },
-  "history": [
     {
       "appId": "org.warringtontownship.talkingtrails",
       "version": "2026.11.10",

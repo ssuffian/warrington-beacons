@@ -14,7 +14,7 @@ struct BeaconInfoView: View {
 
     init(beacon: RangedBeacon) {
         self.beacon = beacon
-        self.landmark = landmarkService.getLandmarkByBeaconMinor(beacon.minor)
+        self.landmark = landmarkService.getLandmarkByBeaconMinor(beacon.minor, major: beacon.major)
     }
     var body: some View {
         HStack {

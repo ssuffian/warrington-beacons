@@ -21,6 +21,7 @@ import javax.inject.Singleton
 data class DetectedBeacon(
     val minorCode: Int,
     val distance: Double,
+    val majorCode: Int? = null,
 )
 
 /**
@@ -75,8 +76,6 @@ class BeaconScanner @Inject constructor(
     // start, or onCleared firing after onScreenInactive) can't stop another screen's scan.
     private val activeConsumers = mutableSetOf<String>()
 
-    private val _closestBeaconMinorCode = MutableStateFlow<Int?>(null)
-    val closestBeaconMinorCode: StateFlow<Int?> = _closestBeaconMinorCode.asStateFlow()
 
     private val _detectedBeacons = MutableStateFlow<List<DetectedBeacon>>(emptyList())
     val detectedBeacons: StateFlow<List<DetectedBeacon>> = _detectedBeacons.asStateFlow()
@@ -91,7 +90,8 @@ class BeaconScanner @Inject constructor(
         if (simulationActive) return@RangeNotifier
         val detected = beacons.mapNotNull { beacon ->
             val minor = beacon.id3?.toInt() ?: return@mapNotNull null
-            DetectedBeacon(minorCode = minor, distance = beacon.distance)
+            val major = beacon.id2?.toInt() ?: return@mapNotNull null
+            DetectedBeacon(minorCode = minor, distance = beacon.distance, majorCode = major)
         }
         synchronized(detectionsByRegion) {
             // If stopScanning() already ran, it cleared the flows under this same
@@ -102,7 +102,6 @@ class BeaconScanner @Inject constructor(
             Log.d("BeaconScanner", "Region ${region.uniqueId}: ${beacons.size} ranged, " +
                 "merged closest ${merged.firstOrNull()?.minorCode}")
             _detectedBeacons.value = merged
-            _closestBeaconMinorCode.value = merged.firstOrNull()?.minorCode
         }
     }
 
@@ -209,7 +208,6 @@ class BeaconScanner @Inject constructor(
         Log.d("BeaconScanner", "Injecting ${beacons.size} simulated beacons")
         simulationActive = beacons.isNotEmpty()
         _detectedBeacons.value = beacons.sortedBy { it.distance }
-        _closestBeaconMinorCode.value = beacons.minByOrNull { it.distance }?.minorCode
     }
 
     fun stopScanning(consumer: String) {
@@ -229,7 +227,6 @@ class BeaconScanner @Inject constructor(
             synchronized(detectionsByRegion) {
                 scanning = false
                 detectionsByRegion.clear()
-                _closestBeaconMinorCode.value = null
                 _detectedBeacons.value = emptyList()
             }
             regions = emptyList()

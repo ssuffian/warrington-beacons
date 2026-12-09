@@ -4,16 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       api_version:
-        description: API major versions to update from the same Sheet snapshot
+        description: API major version to update from the master Sheet
         required: true
-        default: all
+        default: v4
         type: choice
         options:
-          - all
+          - v4
           - v3
           - v2
       publish:
-        description: Publish immediately if both versions validate
+        description: Publish v4 immediately if validation passes
         type: boolean
         default: false
   workflow_call:
@@ -58,24 +58,18 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check -r scripts/requirements-api-contract.txt
       - name: Generate and validate the release candidates
         run: |
-          if [[ "$PUBLISH" == true && "$API_VERSION" != all ]]; then
-            echo "::error::Automatic publication requires both supported API versions."
+          if [[ "$PUBLISH" == true && "$API_VERSION" != v4 ]]; then
+            echo "::error::Automatic publication is enabled for v4."
             exit 1
           fi
-          versions=("$API_VERSION")
-          if [[ "$API_VERSION" == all ]]; then versions=(v2 v3); fi
           python3 scripts/fetch_master_sheet.py 1Pl3uBhqcJbEpxifa4ko2-RpFK4rOT44P /tmp/warrington-master-csv
-          # Every version must validate before any is staged, so one release never splits.
-          for version in "${versions[@]}"; do
-            python3 scripts/master_sheet.py /tmp/warrington-master-csv --kml server/talking-trails.kml --api-version "$version" --output-dir "/tmp/warrington-master-validation/$version"
-            python3 scripts/validate_api_contract.py "server/api/$version/schema.json" "/tmp/warrington-master-validation/$version/candidate.json"
-          done
-          for version in "${versions[@]}"; do
-            test -d "server/api/$version"
-            cp "/tmp/warrington-master-validation/$version/candidate.json" "server/api/$version/trails.json"
-            cp server/talking-trails.kml "server/api/$version/talking-trails.kml"
-            git add -- "server/api/$version/trails.json" "server/api/$version/talking-trails.kml"
-          done
+          target="server/api/$API_VERSION"
+          output="$RUNNER_TEMP/warrington-master-validation"
+          python3 scripts/master_sheet.py /tmp/warrington-master-csv --kml server/talking-trails.kml --api-version "$API_VERSION" --output-dir "$output"
+          python3 scripts/validate_api_contract.py "$target/schema.json" "$output/candidate.json"
+          cp "$output/candidate.json" "$target/trails.json"
+          cp server/talking-trails.kml "$target/talking-trails.kml"
+          git add -- "$target/trails.json" "$target/talking-trails.kml"
       - name: Record the release and publish when requested
         id: publish
         env:

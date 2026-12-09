@@ -101,14 +101,15 @@ Pin released apps to a major data contract under `server/api/vN/`. Keep v1 and
 the unversioned legacy URLs available for installed builds. v2 uses one
 canonical string Trail ID across the Sheet, KML, JSON, and new clients, and it
 allows routes without beacon stops. v3 identifies places by `recordKey`, adds an
-optional `beaconMinor`, and adds optional trail `start`/`end` points. Generate
-v2 and v3 from the same Sheet snapshot. Never repoint a released app to a moving
+optional `beaconMinor`, and adds optional trail `start`/`end` points. v4 stores
+Major and Minor together per beacon and allows mixed Majors at a location.
+Never repoint a released app to a moving
 `latest` endpoint, and never overwrite an older major version with a breaking
 schema.
 
 An ordinary site deployment must never regenerate served app JSON. After a
-successful scheduled check, **Prepare trail data release** validates both
-supported majors from a fresh Sheet snapshot, records changed data in a pull
+successful scheduled check, **Prepare trail data release** validates v4 from
+a fresh Sheet snapshot, records changed data in a pull
 request, and publishes only after validation and merge succeed. A manual run
 opens a review pull request by default. Add a new major version only after its
 generator, fixtures, both apps and `server/api/versions.json` are ready.
