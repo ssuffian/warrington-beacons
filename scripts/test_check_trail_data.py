@@ -10,6 +10,9 @@ from check_trail_data import check_snapshot, send_failure_email, write_report
 from master_sheet import ROOT, KNS, canonical_trail_id
 
 
+LEGACY_VERSIONS = ("v2", "v3")
+
+
 class TrailDataCheckTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -46,7 +49,7 @@ class TrailDataCheckTest(unittest.TestCase):
         self.save_source()
         files = [ROOT/'server/api'/version/'trails.json' for version in ('v2', 'v3')]
         before = [p.read_bytes() for p in files]
-        problems = check_snapshot(self.source, self.kml, self.output)
+        problems = check_snapshot(self.source, self.kml, self.output, LEGACY_VERSIONS)
         self.assertEqual(problems, [])
         self.assertTrue((self.output/'v2/candidate.json').exists())
         self.assertTrue((self.output/'v3/candidate.json').exists())
@@ -59,7 +62,7 @@ class TrailDataCheckTest(unittest.TestCase):
         row['reviewStatus'] = ''
         row['appStatus'] = ''
         self.save_source()
-        problems = check_snapshot(self.source, self.kml, self.output)
+        problems = check_snapshot(self.source, self.kml, self.output, LEGACY_VERSIONS)
         self.assertEqual(len(problems), 4)
         text = write_report(self.output, problems)
         self.assertIn('2 distinct problem(s)', text)
@@ -72,7 +75,7 @@ class TrailDataCheckTest(unittest.TestCase):
     def test_schema_errors_keep_the_json_path_and_version(self):
         self.save_source()
         with patch('check_trail_data.validate_document', return_value=['$.landmarks[0].name: 4 is not of type string']):
-            problems = check_snapshot(self.source, self.kml, self.output)
+            problems = check_snapshot(self.source, self.kml, self.output, LEGACY_VERSIONS)
         self.assertEqual({p['version'] for p in problems}, {'v2', 'v3'})
         self.assertTrue(all(p['stage'] == 'JSON schema/relationships' for p in problems))
         self.assertIn('$.landmarks[0].name', write_report(self.output, problems))

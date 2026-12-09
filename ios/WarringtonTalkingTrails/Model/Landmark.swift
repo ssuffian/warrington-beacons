@@ -18,6 +18,7 @@ struct Landmark: Hashable, Codable, Identifiable {
     // without one are still shown and can be tour stops, but are never
     // matched by a beacon.
     var beaconMinor: Int?
+    var beaconMajor: Int?
     var name: String
     var imageName: String
     var imagePath: String?
@@ -68,7 +69,7 @@ struct Landmark: Hashable, Codable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, beaconMinor, name, imageName, imagePath, location, coordinates, category
+        case id, beaconMinor, beaconMajor, name, imageName, imagePath, location, coordinates, category
         case description, longDescription, latitudeDelta, longitudeDelta
         case imageAlt, isOpen, trailDistanceDescription
     }
@@ -77,6 +78,7 @@ struct Landmark: Hashable, Codable, Identifiable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         beaconMinor = try container.decodeIfPresent(Int.self, forKey: .beaconMinor)
+        beaconMajor = try container.decodeIfPresent(Int.self, forKey: .beaconMajor)
         name = try container.decode(String.self, forKey: .name)
         imagePath = try container.decodeIfPresent(String.self, forKey: .imagePath)
         location = try container.decodeIfPresent(String.self, forKey: .location)

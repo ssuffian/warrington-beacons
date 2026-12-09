@@ -108,7 +108,7 @@ def read_kml(path, api_version='v1'):
             elif len(coordinates) != 1: errors.append((key, 'Point must have exactly one coordinate'))
             else: points[key] = {'coordinate': coordinates[0], 'trailId': meta.get('trailId', '').strip(), 'stopOrder': meta.get('stopOrder', '').strip()}
             continue
-        string_ids = api_version in ('v2', 'v3')
+        string_ids = api_version in ('v2', 'v3', 'v4')
         group = (meta.get('trailId', '') if string_ids else meta.get('trailGroupId', '')).strip()
         if string_ids: group = canonical_trail_id(group)
         if not group: continue
@@ -235,7 +235,9 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
         seen_locations.add(loc['id'])
         locations.append(loc)
     location_ids = [r['id'] for r in locations]
-    string_ids = api_version in ('v2', 'v3')
+    string_ids = api_version in ('v2', 'v3', 'v4')
+    place_ids = api_version in ('v3', 'v4')
+    per_beacon_major = api_version == 'v4'
     def trail_key(value): return canonical_trail_id(value) if string_ids else str(value or '').strip()
     trail_rows = {}
     for r in t['Trails']:
@@ -274,20 +276,22 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
         for k in ('name', 'category', 'description', 'longDescription', 'imagePath'):
             if not lm[k].strip(): fail(where, 'Missing '+k)
         if lm['category'] not in ('Trail', 'Building', 'PointOfInterest'): fail(where, 'Invalid category')
-        if api_version == 'v3':
+        if place_ids:
             lm['id'] = where
             if minor is not None: lm['beaconMinor'] = minor
         else:
             lm['id'] = minor
         lm['location'] = r.get('location', '')
         if lm['location'] not in location_ids: fail(where, 'Unknown location')
-        if has_beacon_majors:
+        if has_beacon_majors or per_beacon_major:
             value = str(r.get('beaconMajor', '')).strip()
             if minor is None:
                 if value: fail(where, 'Leave Major blank for a place without a Minor')
             else:
                 major = beacon_major(value, where)
-                if major is not None and lm['location'] in location_ids:
+                if per_beacon_major and major is not None:
+                    lm['beaconMajor'] = major
+                elif major is not None and lm['location'] in location_ids:
                     first_major, first_key = majors_by_location.setdefault(lm['location'], (major, where))
                     if major != first_major:
                         fail(where, f'{api_version} requires one Major per location. '
@@ -302,17 +306,17 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
         if r.get('trailDistanceDescription'): lm['trailDistanceDescription'] = r['trailDistanceDescription']
         places[where] = {'landmark': lm, 'minor': minor}
         # Earlier contracts identify places by Minor, so they cannot include beacon-free places.
-        if api_version == 'v3' or minor is not None: landmarks.append(lm)
-    published_majors = {loc['id']: loc['beaconMajorCode'] for loc in published_locations}
-    for loc, source in zip(locations, t['Locations']):
-        if loc['id'] in majors_by_location:
-            loc['beaconMajorCode'] = majors_by_location[loc['id']][0]
-        elif has_beacon_majors and not str(source.get('beaconMajorCode', '')).strip():
-            # The older JSON contracts require a numeric Major even at locations
-            # with no active beacons. Preserve the last published value if known.
-            loc['beaconMajorCode'] = published_majors.get(loc['id'], 0)
-        else:
-            loc['beaconMajorCode'] = beacon_major(source.get('beaconMajorCode'), 'Location '+loc['id'])
+        if place_ids or minor is not None: landmarks.append(lm)
+    if not per_beacon_major:
+        published_majors = {loc['id']: loc['beaconMajorCode'] for loc in published_locations}
+        for loc, source in zip(locations, t['Locations']):
+            if loc['id'] in majors_by_location:
+                loc['beaconMajorCode'] = majors_by_location[loc['id']][0]
+            elif has_beacon_majors and not str(source.get('beaconMajorCode', '')).strip():
+                # Older contracts require a numeric Major at beacon-free locations.
+                loc['beaconMajorCode'] = published_majors.get(loc['id'], 0)
+            else:
+                loc['beaconMajorCode'] = beacon_major(source.get('beaconMajorCode'), 'Location '+loc['id'])
     content, stops = {}, {}
     for r in t['Stop Content']:
         trail_id = trail_key(r.get('trailId', '')); record_key = str(r.get('recordKey', '')).strip()
@@ -345,10 +349,10 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
         stop_points = []
         for member in members:
             place = places[member['key']]
-            if api_version != 'v3' and place['minor'] is None: continue
+            if not place_ids and place['minor'] is None: continue
             stop_points.append({'coordinate': points[member['key']]['coordinate'], 'content': content[(trail_id, member['key'])],
-                                'landmarkId': member['key'] if api_version == 'v3' else place['minor']})
-        if api_version != 'v3' and len(stop_points) == 1: stop_points = []
+                                'landmarkId': member['key'] if place_ids else place['minor']})
+        if not place_ids and len(stop_points) == 1: stop_points = []
         anchors = list(stop_points)
         for role in ('start', 'end'):
             key = endpoints.get((trail_id, role))
@@ -358,7 +362,7 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
             stop_content = content.get((trail_id, key), {})
             anchor = {'coordinate': points[key]['coordinate'], 'endpoint': True}
             anchors.insert(0, anchor) if role == 'start' else anchors.append(anchor)
-            if api_version == 'v3':
+            if place_ids:
                 side = 'Clockwise' if role == 'start' else 'CounterClockwise'
                 lat, lon = points[key]['coordinate']
                 tr[role] = {'latitude': lat, 'longitude': lon, 'distance': stop_content.get('distanceToNext'+side, ''),
@@ -375,7 +379,7 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__); parser.add_argument('workbook', type=Path)
-    parser.add_argument('--api-version', choices=('v1', 'v2', 'v3'), default='v1')
+    parser.add_argument('--api-version', choices=('v1', 'v2', 'v3', 'v4'), default='v1')
     parser.add_argument('--kml', type=Path, default=ROOT/'server/talking-trails.kml'); parser.add_argument('--output-dir', type=Path, required=True); args = parser.parse_args()
     out = args.output_dir.resolve()
     if out == ROOT or out.is_relative_to(ROOT/'server'): parser.error('Use a separate review output directory, never server/')

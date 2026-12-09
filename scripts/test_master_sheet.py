@@ -108,6 +108,22 @@ class MasterValidationTest(unittest.TestCase):
                 self.assertTrue(any(e['record'] == 'LP-15' and issue in e['issue']
                                     for e in self.generate()[1]))
 
+    def test_v4_stores_multiple_majors_in_the_same_location(self):
+        majors = {row['id']: row.pop('beaconMajorCode') for row in self.tables['Locations']}
+        for row in self.tables['Beacons']:
+            if row['appStatus'] == 'Active' and row['id']:
+                row['beaconMajor'] = majors[row['location']]
+        insects = next(row for row in self.tables['Beacons'] if row['recordKey'] == 'LP-25')
+        insects['beaconMajor'] = '6000'
+        data, errors = self.generate('v4')
+        self.assertEqual(errors, [])
+        self.assertTrue(all('beaconMajorCode' not in row for row in data['locations']))
+        self.assertEqual({row['beaconMajor'] for row in data['landmarks']
+                          if row['location'] == 'lions-pride-park'}, {17, 6000})
+        insects['beaconMajor'] = ''
+        self.assertTrue(any('Major must be a whole number' in e['issue']
+                            for e in self.generate('v4')[1]))
+
     def test_locations_need_no_major_column_with_per_beacon_majors(self):
         baseline, errors = self.generate()
         self.assertEqual(errors, [])

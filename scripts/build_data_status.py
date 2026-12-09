@@ -1,4 +1,4 @@
-"""Render the public status page for the committed v3 app data."""
+"""Render the public status page for the committed v4 app data."""
 
 import argparse
 from datetime import datetime, timedelta, timezone
@@ -15,7 +15,8 @@ from fetch_master_sheet import SHEET_ID
 from sheet_checkpoint import checkpoint
 
 ROOT = Path(__file__).resolve().parents[1]
-APP_DATA = "server/api/v3/trails.json"
+APP_DATA = "server/api/v4/trails.json"
+PREVIOUS_APP_DATA = "server/api/v3/trails.json"
 SHEET_CHECK_WORKFLOW = ROOT / ".github/workflows/check-trail-data.yml"
 GROUPS = {"landmarks": "Places", "trails": "Trails", "locations": "Locations"}
 LABELS = {
@@ -31,6 +32,7 @@ LABELS = {
     "imageAlt": "Photo description",
     "coordinates": "Map position",
     "beaconMinor": "Beacon Minor",
+    "beaconMajor": "Beacon Major",
     "beaconMajorCode": "Beacon Major",
     "iBeaconUUID": "iBeacon UUID",
     "altBeaconUUID": "AltBeacon UUID",
@@ -43,8 +45,17 @@ DIRECTIONS = {
 }
 
 
-def load_snapshot(commit):
-    return json.loads(check_output(["git", "show", f"{commit}:{APP_DATA}"], cwd=ROOT))
+def load_snapshot(commit, path=APP_DATA):
+    return json.loads(check_output(["git", "show", f"{commit}:{path}"], cwd=ROOT))
+
+
+def previous_major_snapshot(commit):
+    snapshot = load_snapshot(commit, PREVIOUS_APP_DATA)
+    majors = {row["id"]: row.pop("beaconMajorCode") for row in snapshot["locations"]}
+    for row in snapshot["landmarks"]:
+        if "beaconMinor" in row:
+            row["beaconMajor"] = majors[row["location"]]
+    return snapshot
 
 
 def record_names(snapshot):
@@ -221,7 +232,7 @@ def build(report=None, password=None):
         text=True,
     ).splitlines()
     commit, timestamp = release.split()
-    previous = load_snapshot(history[0].split()[0]) if history else {}
+    previous = load_snapshot(history[0].split()[0]) if history else previous_major_snapshot(commit)
     updated = display_datetime(datetime.fromisoformat(timestamp))
     current = load_snapshot(commit)
     changes = render_changes(previous, current)

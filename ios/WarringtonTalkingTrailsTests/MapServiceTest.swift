@@ -29,15 +29,15 @@ class MapServiceTest: XCTestCase {
         decodedData = nil
     }
 
-    func testApiVersionThreeEndpoints() {
-        XCTAssertEqual(API_MAJOR_VERSION, "v3")
+    func testApiVersionFourEndpoints() {
+        XCTAssertEqual(API_MAJOR_VERSION, "v4")
         XCTAssertEqual(
             getApiUrlString(baseUrlString: "https://trails.warringtoneac.org/", resource: "trails.json"),
-            "https://trails.warringtoneac.org/api/v3/trails.json"
+            "https://trails.warringtoneac.org/api/v4/trails.json"
         )
         XCTAssertEqual(
             getApiUrlString(baseUrlString: "https://trails.warringtoneac.org", resource: "talking-trails.kml"),
-            "https://trails.warringtoneac.org/api/v3/talking-trails.kml"
+            "https://trails.warringtoneac.org/api/v4/talking-trails.kml"
         )
     }
 
@@ -94,6 +94,20 @@ class MapServiceTest: XCTestCase {
         XCTAssertEqual(service.getLandmarkByBeaconMinor(1)?.id, "EAC-2")
         XCTAssertEqual(service.getLandmarkByBeaconMinor(1002)?.id, "LP-2")
         XCTAssertNil(service.getLandmarkByBeaconMinor(65535))
+    }
+
+    func testMatchesBeaconMajorAndMinorAtTheSameLocation() throws {
+        var data = try XCTUnwrap(decodedData)
+        let first = try XCTUnwrap(data.landmarks.firstIndex { $0.id == "EAC-2" })
+        let second = try XCTUnwrap(data.landmarks.firstIndex { $0.id == "LP-2" })
+        data.landmarks[first].beaconMajor = 20
+        data.landmarks[second].beaconMajor = 6000
+        data.landmarks[second].location = data.landmarks[first].location
+        let service = LandmarkService()
+        service.processData(data)
+        XCTAssertEqual(service.getLandmarkByBeaconMinor(1, major: 20)?.id, "EAC-2")
+        XCTAssertEqual(service.getLandmarkByBeaconMinor(1002, major: 6000)?.id, "LP-2")
+        XCTAssertNil(service.getLandmarkByBeaconMinor(1002, major: 20))
     }
 
     func testPlaceWithoutBeaconMinorNeverMatches() throws {

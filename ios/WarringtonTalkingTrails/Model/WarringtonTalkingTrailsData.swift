@@ -22,7 +22,7 @@ struct TrailLocation: Codable {
     var id: String
     var name: String
     var address: String
-    var beaconMajorCode: Int
+    var beaconMajorCode: Int?
     var iBeaconUUID: String
     var altBeaconUUID: String
 }

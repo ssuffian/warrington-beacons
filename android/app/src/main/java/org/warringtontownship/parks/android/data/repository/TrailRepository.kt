@@ -64,8 +64,11 @@ class TrailRepository @Inject constructor(
      * The place a detected beacon announces. Matching is by the place's optional
      * beaconMinor, never its ID: a place with no beaconMinor is never matched.
      */
-    fun getLandmarkByBeaconMinor(minor: Int): Landmark? =
-        data?.landmarks?.find { it.beaconMinor != null && it.beaconMinor == minor }
+    fun getLandmarkByBeaconMinor(minor: Int, major: Int? = null): Landmark? =
+        data?.landmarks?.find { landmark ->
+            landmark.beaconMinor == minor && (major == null ||
+                (landmark.beaconMajor ?: getLocations().find { it.id == landmark.location }?.beaconMajorCode) == major)
+        }
 
     fun getTrails(): List<Trail> = data?.trails ?: emptyList()
 
@@ -96,16 +99,13 @@ class TrailRepository @Inject constructor(
     }
 
     fun getBeaconRegions(): List<BeaconRegion> {
-        if (data == null) return emptyList()
-        // Range each location's major under both of its advertisement UUIDs — a
-        // beacon's iBeacon and AltBeacon frames may carry different UUIDs (see
-        // Location), and the parser layout that decodes a frame decides which one
-        // shows up. distinct() collapses the duplicate when the two UUIDs match.
+        val majorsByLocation = getLandmarks().filter { it.beaconMinor != null }.groupBy { it.location }
+        // Hardware can broadcast both iBeacon and AltBeacon with different UUIDs.
         return getLocations().flatMap { location ->
-            listOf(
-                BeaconRegion(location.iBeaconUUID, location.beaconMajorCode),
-                BeaconRegion(location.altBeaconUUID, location.beaconMajorCode),
-            )
+            val majors = majorsByLocation[location.id].orEmpty().mapNotNull { it.beaconMajor }
+            majors.ifEmpty { listOfNotNull(location.beaconMajorCode) }.distinct().flatMap { major ->
+                listOf(BeaconRegion(location.iBeaconUUID, major), BeaconRegion(location.altBeaconUUID, major))
+            }
         }.distinct()
     }
 
