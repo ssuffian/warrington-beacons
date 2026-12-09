@@ -108,6 +108,28 @@ class MasterValidationTest(unittest.TestCase):
                 self.assertTrue(any(e['record'] == 'LP-15' and issue in e['issue']
                                     for e in self.generate()[1]))
 
+    def test_locations_need_no_major_column_with_per_beacon_majors(self):
+        baseline, errors = self.generate()
+        self.assertEqual(errors, [])
+        majors = {row['id']: row['beaconMajorCode'] for row in baseline['locations']}
+        for row in self.tables['Beacons']:
+            if row['appStatus'] == 'Active' and row['id']:
+                row['beaconMajor'] = majors[row['location']]
+        for row in self.tables['Locations']:
+            del row['beaconMajorCode']
+        self.tables['Locations'].append({
+            **self.tables['Locations'][0], 'id': 'new-park', 'name': 'New Park',
+        })
+
+        for version in ('v2', 'v3'):
+            with self.subTest(version=version):
+                result, errors = validate(self.tables, self.kml, version, baseline['locations'])
+                self.assertEqual(errors, [])
+                self.assertEqual(
+                    {row['id']: row['beaconMajorCode'] for row in result['locations']},
+                    {**majors, 'new-park': 0},
+                )
+
     def test_v3_places_use_record_keys_and_optional_beacon_minor(self):
         candidate = copy.deepcopy(self.tables)
         next(r for r in candidate['Beacons'] if r['recordKey'] == 'EAC-3')['id'] = ''

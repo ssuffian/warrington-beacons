@@ -197,7 +197,7 @@ def route_with_stops(parts, stops):
     return result
 
 
-def validate(t, kml_path, api_version='v1'):
+def validate(t, kml_path, api_version='v1', published_locations=()):
     errors = []
     def fail(where, issue): errors.append({'record': str(where), 'issue': issue})
     def integer(v, where):
@@ -303,9 +303,14 @@ def validate(t, kml_path, api_version='v1'):
         places[where] = {'landmark': lm, 'minor': minor}
         # Earlier contracts identify places by Minor, so they cannot include beacon-free places.
         if api_version == 'v3' or minor is not None: landmarks.append(lm)
+    published_majors = {loc['id']: loc['beaconMajorCode'] for loc in published_locations}
     for loc, source in zip(locations, t['Locations']):
         if loc['id'] in majors_by_location:
             loc['beaconMajorCode'] = majors_by_location[loc['id']][0]
+        elif has_beacon_majors and not str(source.get('beaconMajorCode', '')).strip():
+            # The older JSON contracts require a numeric Major even at locations
+            # with no active beacons. Preserve the last published value if known.
+            loc['beaconMajorCode'] = published_majors.get(loc['id'], 0)
         else:
             loc['beaconMajorCode'] = beacon_major(source.get('beaconMajorCode'), 'Location '+loc['id'])
     content, stops = {}, {}
@@ -377,7 +382,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True); baseline_path = ROOT/'server/api'/args.api_version/'trails.json'
     if args.api_version == 'v1' or not baseline_path.is_file(): baseline_path = ROOT/'server/warrington-trails.json'
     baseline = json.loads(baseline_path.read_text())
-    try: candidate, errors = validate(tables(args.workbook), args.kml, args.api_version)
+    try: candidate, errors = validate(tables(args.workbook), args.kml, args.api_version, baseline['locations'])
     except (ValueError, KeyError, zipfile.BadZipFile, ET.ParseError) as exc: candidate, errors = {}, [{'record': 'Input', 'issue': str(exc)}]
     with (out/'validation.csv').open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=['record', 'issue']); w.writeheader(); w.writerows(errors)

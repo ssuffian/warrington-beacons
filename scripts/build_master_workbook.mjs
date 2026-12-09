@@ -24,11 +24,12 @@ for (const [name, rows] of Object.entries(tables)) {
   const sheet = wb.worksheets.add(name);
   // Keep the editors' live column order exactly as provided.
   const headers = [...new Set(rows.flatMap(r => Object.keys(r)))]
-    .filter(k => !excludedColumns[name]?.has(k));
+    .filter(k => !excludedColumns[name]?.has(k))
+    .filter(k => !(hasBeaconMajors && name === 'Locations' && k === 'beaconMajorCode'));
   const labels={
     'Beacons':{id:'Minor',beaconMajor:'Major',sourceId:'Source Minor',sourceMajor:'Source Major',appStatus:'App Inclusion'},
     'Trails':{startRecordKey:'Start recordKey',endRecordKey:'End recordKey'},
-    'Locations':{beaconMajorCode:hasBeaconMajors ? 'API Major (fallback)' : 'Major',iBeaconUUID:'iBeacon UUID',altBeaconUUID:'AltBeacon UUID'},
+    'Locations':{beaconMajorCode:'Major',iBeaconUUID:'iBeacon UUID',altBeaconUUID:'AltBeacon UUID'},
     'Trail Stops':{trailId:'Trail ID',stopOrder:'Stop Order',landmarkId:'Beacon Minor',forwardDistance:'Forward Distance',forwardInstructions:'Forward Instructions',reverseDistance:'Reverse Distance',reverseInstructions:'Reverse Instructions'},
     'Stop Content':{trailId:'Trail ID',recordKey:'KML recordKey',stopOrder:'Stop Order',forwardDistance:'Forward Distance',forwardInstructions:'Forward Instructions',reverseDistance:'Reverse Distance',reverseInstructions:'Reverse Instructions'},
     'Trail Coordinates':{landmarkId:'Beacon Minor'},

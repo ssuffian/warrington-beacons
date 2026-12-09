@@ -146,9 +146,11 @@ Once the Beacons tab includes a `Major` column, release validation requires
 it on every active beacon. The published API contracts carry one Major per
 location, so the generator uses the common value from that location’s active
 beacons. If they have different Majors, validation blocks the release and
-identifies the conflicting records. `API Major (fallback)` on Locations
-supplies the required API value for locations without active beacons. Older
-Sheet snapshots without Beacons `Major` continue to use Locations `Major`.
+identifies the conflicting records. For locations without active beacons, the
+generator fills the required v2/v3 location field from the published snapshot.
+It uses zero for a new location with no beacon to match. The Locations tab
+needs only the location details and UUIDs. Older Sheet snapshots without
+Beacons `Major` continue to use Locations `Major`.
 
 To move an older Sheet whose Beacons tab still holds `trailId` and `stopOrder`
 into this layout (this never publishes data):
