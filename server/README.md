@@ -108,11 +108,9 @@ tour membership and stop order. Use the workbook for text, hardware status,
 app inclusion, beacon configuration and directional wording.
 
 `scripts/master_sheet.py` validates the workbook and KML together and generates
-the atomic `warrington-trails.json` consumed by both apps.
-**Prepare trail data release** does the same from the public Sheet tabs. It
-publishes a validated snapshot after a scheduled check passes and
-records the change in a pull request. Manual runs open a review pull request
-by default.
+the atomic versioned trail data consumed by both apps.
+**Prepare trail data release** validates the public Sheet tabs and opens a pull
+request. Merging the reviewed pull request publishes the committed snapshot.
 
 Update the served copy here for future deployments. `data/imports/talking-trails-google-earth.kml`
 is the original import snapshot, not the active served source. Neither copying

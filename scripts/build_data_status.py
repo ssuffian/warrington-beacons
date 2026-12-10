@@ -1,18 +1,17 @@
 """Render the status page for the published app data."""
 
 import argparse
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from hashlib import sha256
 from html import escape
 import json
 import os
 from pathlib import Path
-import re
 from subprocess import check_output
 from zoneinfo import ZoneInfo
 
 from fetch_master_sheet import SHEET_ID, tab_urls
-from sheet_checkpoint import checkpoint
+from master_sheet import APP_UPDATE_REQUIRED
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DATA = "server/api/v5/trails.json"
@@ -21,7 +20,6 @@ STORE_LINKS = {
     "ios": ("iOS", "https://apps.apple.com/us/app/id1532727572", "App Store"),
     "android": ("Android", "https://play.google.com/store/apps/details?id=org.warringtontownship.talkingtrails", "Google Play"),
 }
-SHEET_CHECK_WORKFLOW = ROOT / ".github/workflows/check-trail-data.yml"
 GROUPS = {"landmarks": "Places", "trails": "Trails", "locations": "Locations"}
 LABELS = {
     "name": "Name",
@@ -151,84 +149,6 @@ def display_datetime(value, *, seconds=True):
     return f'<time datetime="{eastern.isoformat()}">{eastern:%B} {eastern.day}, {eastern:%Y}<span>{clock}</span></time>'
 
 
-def render_next_check(now):
-    schedule = re.search(r"""(?m)^\s*- cron: ['"]([0-9,]+) (\*|\d{1,2}) \* \* \*['"]""",
-                         SHEET_CHECK_WORKFLOW.read_text(encoding="utf-8"))
-    if schedule is None:
-        return ""
-    minutes, hour = schedule.groups()
-    hours = range(24) if hour == "*" else (int(hour),)
-    slots = sorted(h * 60 + int(m) for h in hours for m in minutes.split(","))
-    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    elapsed = (now - midnight).total_seconds() / 60
-    next_slot = next((slot for slot in slots if slot > elapsed), slots[0] + 1440)
-    return display_datetime(midnight + timedelta(minutes=next_slot), seconds=False).replace(
-        "<time ", f'<time id="next-sheet-check" data-slots="{",".join(map(str, slots))}" ', 1
-    )
-
-
-def editor_issue(item, names):
-    issue, source = item["issue"], item["source"]
-    duplicate = re.fullmatch(r"Locations contains more than one row for (.+) \([^()]+\)\.", issue)
-    if duplicate:
-        return f'Duplicate location for {duplicate[1]}', "Keep one Locations row for this park.", source
-    conflict = re.fullmatch(
-        r"v[23] requires one Major per location\. (\S+) has Major (\d+) on \S+ and (\d+) on (\S+)\.", issue
-    )
-    if conflict:
-        location, shared, assigned, key = conflict.groups()
-        name = names.get(key, key)
-        place = names.get(location, location)
-        return (
-            f'{name} has a different beacon Major',
-            f'The Sheet lists {assigned} for {name}. Another active beacon at {place} uses {shared}.',
-            source,
-        )
-    return issue, "", source or (item["record"] if item["stage"] == "Sheet/KML" else "App data")
-
-
-def render_validation(report, names):
-    if report is None:
-        return '<section class="validation"><h2>Sheet check unavailable</h2></section>'
-
-    if report["status"] == "PASSED":
-        headings = {True: "App data is up to date", False: "Sheet changes are ready to publish"}
-        heading = headings.get(report.get("matchesPublished"), "Sheet passed validation")
-        return f'<section class="validation clear"><h2>{heading}</h2></section>'
-
-    uuid_fields = {"Invalid iBeaconUUID": "iBeacon UUID", "Invalid altBeaconUUID": "AltBeacon UUID"}
-    if report["problems"] and all(item["issue"] in uuid_fields for item in report["problems"]):
-        locations = {}
-        for item in report["problems"]:
-            source = item["source"] or item["record"]
-            locations.setdefault(source, []).append(uuid_fields[item["issue"]])
-        rows = "".join(
-            f'<li><strong>{escape(source)}</strong><p>{escape(", ".join(fields))}</p></li>'
-            for source, fields in locations.items()
-        )
-        return (
-            '<section class="validation"><h3>Publication blocked</h3>'
-            '<p>The validator reported these UUID fields on the listed rows.</p>'
-            f'<details><summary>Affected rows ({len(locations)})</summary><ul>{rows}</ul></details></section>'
-        )
-
-    problems = {}
-    for item in report["problems"]:
-        if item["stage"] in ("Input/runtime", "Generator"):
-            problems[("The Sheet or map data could not be checked.", "", "")] = None
-            continue
-        problems[editor_issue(item, names)] = None
-    issues = "".join(
-        f'<li><strong>{escape(title)}</strong>'
-        f'{f"<p>{escape(detail)}</p>" if detail else ""}'
-        f'{f"<small>{escape(label)}</small>" if label else ""}</li>'
-        for title, detail, label in problems
-    )
-    unavailable = all(item["stage"] in ("Input/runtime", "Generator") for item in report["problems"])
-    heading = "Sheet check unavailable" if unavailable else "Update blocked"
-    return f'<section class="validation blocked"><h2>{heading}</h2><ul>{issues}</ul></section>'
-
-
 def render_public_apps(manifest):
     rows = []
     for platform, (label, url, store) in STORE_LINKS.items():
@@ -256,7 +176,7 @@ def render_public_apps(manifest):
     </section>"""
 
 
-def build(report=None, password=None):
+def build(password=None):
     # Read the release from the same checkout that supplies the Pages artifact.
     release, *history = check_output(
         ["git", "log", "--first-parent", "-2", "--format=%H %cI", "--", APP_DATA],
@@ -272,9 +192,6 @@ def build(report=None, password=None):
     public_apps = render_public_apps(manifest)
     live_tabs = escape(json.dumps(tab_urls(SHEET_ID)))
     api_version = Path(APP_DATA).parent.name
-    validation = render_validation(report, record_names(current))
-    checked = display_datetime(datetime.fromisoformat(report["checkedAt"])) if report else "Unavailable"
-    next_check = render_next_check(datetime.now(timezone.utc))
     brand = '<a class="brand" href="/"><img src="/site/app-icon.png" width="32" height="32" alt="">Warrington Talking Trails</a>'
     css = (ROOT / "scripts/status/status.css").read_text()
     issues_js = (ROOT / "scripts/status/issues.js").read_text()
@@ -310,13 +227,13 @@ def build(report=None, password=None):
     <header>{brand}<a class="sheet-link" id="sheet-link" href="https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit">Master Sheet ↗</a></header>
     <div class="mast"><div class="mast-copy"><h1>Publishing dashboard</h1></div></div>
     <div class="metrics" aria-label="Publishing overview">
-      <div><span>Live validation issues</span><strong id="issue-count">—</strong></div>
-      <div class="schedule"><span>Next scheduled Sheet check</span>{next_check or "Schedule unavailable"}</div>
-      <div><span>Last scheduled Sheet check</span><strong id="attempt-kpi">Unavailable</strong></div>
+      <div><span>Live validation issues</span><strong id="issue-count">—</strong><small id="check-time"></small></div>
+      <div><span>Sheet changes</span><strong id="sheet-state">Checking</strong></div>
+      <div><span>Last publishing run</span><strong id="attempt-kpi">—</strong><small id="attempt-kpi-meta"></small></div>
       <div><span>Published data API</span><strong>{api_version}</strong></div>
     </div>
     <div class="workspace">
-      <nav aria-label="Dashboard views"><a href="#live-check">Live validation</a><a href="#attempt">Validation history</a><a href="#release">Release details</a></nav>
+      <nav aria-label="Dashboard views"><a href="#live-check">Live validation</a><a href="#attempt">Publishing history</a><a href="#release">Release details</a></nav>
       <div class="views">
       <section id="live-check" class="panel validation" data-tabs="{live_tabs}">
         <div class="card-head"><h2>Live Sheet validation</h2><button id="check-again" type="button" hidden>Check again</button></div>
@@ -325,13 +242,13 @@ def build(report=None, password=None):
         <a id="next-action" class="action" hidden></a>
         <details id="live-issues" hidden><summary></summary><ul class="issue-list" id="live-errors"></ul></details>
         <section class="published" id="pending-changes" hidden><h3>Pending changes</h3><div></div></section>
-        <small id="check-time"></small>
       </section>
-      <section class="panel" id="attempt"><h2>Last scheduled Sheet check</h2>
-        <p id="attempt-result">Attempt details unavailable.</p><div id="attempt-date" class="attempt-time"></div>
-        <details id="attempt-issues" hidden><summary></summary><ul class="issue-list"></ul></details>
-        <details><summary>Last deployed validation</summary><div class="attempt-time">{checked}</div>{validation}</details>
-        <a id="run-link" href="https://github.com/ssuffian/warrington-beacons/actions/workflows/check-trail-data.yml">View scheduled checks ↗</a>
+      <section class="panel" id="attempt" data-current-api="{api_version}"><h2>Last publishing run</h2>
+        <p id="attempt-result">Publishing history unavailable.</p><div id="attempt-date" class="attempt-time"></div>
+        <p id="attempt-note" hidden></p>
+        <details id="attempt-issues" hidden><summary></summary><p id="attempt-description"></p><ul class="issue-list"></ul></details>
+        <a id="run-link" href="https://github.com/ssuffian/warrington-beacons/actions/workflows/prepare-data-release.yml">View publishing runs ↗</a>
+        <a id="review-link" hidden></a>
       </section>
     <section class="panel release" id="release"><div><h2>Published data</h2>
       <dl class="release-row"><div><dt>Data API</dt><dd><a class="api" href="/api/{api_version}/trails.json">{api_version}</a></dd></div>
@@ -342,6 +259,7 @@ def build(report=None, password=None):
     </div>
   </main>
   <script type="module">
+    const APP_UPDATE_REQUIRED = {json.dumps(APP_UPDATE_REQUIRED)};
     {issues_js}
     async function sha256Hex(bytes) {{
       const hash = await crypto.subtle.digest("SHA-256", bytes);
@@ -414,12 +332,15 @@ def build(report=None, password=None):
     const description = document.querySelector("#live-description");
     const disclosure = document.querySelector("#live-issues");
     const stamp = document.querySelector("#check-time");
+    const sheetState = document.querySelector("#sheet-state");
     async function checkLiveSheet() {{
       retry.disabled = true;
+      sheetState.textContent = "Checking";
       const count = document.querySelector("#issue-count");
       const action = document.querySelector("#next-action");
       count.textContent = "—";
       action.hidden = true;
+      action.onclick = null;
       pending.hidden = true;
       errors.replaceChildren();
       disclosure.hidden = true;
@@ -447,14 +368,22 @@ def build(report=None, password=None):
         if (report.unavailable) throw new Error("Live check unavailable");
         const checked = new Date().toLocaleTimeString([], {{ hour: "numeric", minute: "2-digit" }});
         count.textContent = String(report.errors.length);
+        stamp.textContent = `Checked at ${{checked}}`;
         if (report.errors.length) {{
           live.classList.add("blocked");
           result.textContent = "Publication blocked";
           showIssues(report.errors, errors, disclosure, disclosure.querySelector("summary"), description, report.summary);
-          if (report.summary?.includes("The Sheet stores them on Beacons.")) {{
-            description.textContent = "UUIDs are on Beacons. The v4 validator reads Locations, so a release maintainer needs to update it.";
-            action.href = "https://github.com/ssuffian/warrington-beacons/actions/workflows/check-trail-data.yml";
-            action.textContent = "Open publishing workflow ↗";
+          sheetState.textContent = report.appUpdateRequired ? "App update needed" : "Fix Sheet issues";
+          if (report.appUpdateRequired) {{
+            result.textContent = "App update required";
+            description.textContent = APP_UPDATE_REQUIRED;
+            action.href = "#live-issues";
+            action.textContent = "View contract issues";
+            action.onclick = event => {{
+              event.preventDefault();
+              disclosure.open = true;
+              disclosure.querySelector("summary").focus();
+            }};
           }} else {{
             const sheetIssue = report.errors.find(error => /^(Beacons|Locations|Trails|Stop Content) rows? /.test(error.source));
             action.href = sheetIssue ? sheetRow(sheetIssue.source) : document.querySelector("#run-link").href;
@@ -462,17 +391,18 @@ def build(report=None, password=None):
             if (sheetIssue) description.textContent = sheetIssue.source + " · " + sheetIssue.message;
           }}
           action.hidden = false;
-          stamp.textContent = `Checked at ${{checked}}`;
         }} else {{
           live.classList.add("clear");
-          result.textContent = report.changed ? "Changes ready to publish" : "Published data is up to date";
-          description.textContent = report.changed ? "The live Sheet passed validation." : "The live Sheet matches the published release.";
+          sheetState.textContent = report.changed ? "Awaiting publication" : "Published";
+          result.textContent = report.changed ? "Validation passed" : "Published data is up to date";
+          description.textContent = report.changed
+            ? "These changes are waiting for the publishing action. They go live after the release pull request is reviewed and merged."
+            : "The live Sheet matches the published release.";
           if (report.changed) {{
-            action.href = "https://github.com/ssuffian/warrington-beacons/actions/workflows/prepare-data-release.yml";
-            action.textContent = "Prepare release for review ↗";
+            action.href = PUBLISHING_WORKFLOW;
+            action.textContent = "Open publishing action ↗";
             action.hidden = false;
           }}
-          stamp.textContent = `Checked at ${{checked}}`;
           if (report.changed) {{
             // The release diff renderer escapes each Sheet value before producing HTML.
             pending.querySelector("div").innerHTML = report.changes;
@@ -480,40 +410,24 @@ def build(report=None, password=None):
           }}
         }}
       }} catch {{
+        sheetState.textContent = "Check unavailable";
         result.textContent = "Live check unavailable";
-        description.textContent = "Try again or open Publishing run to review the last deployed validation.";
+        description.textContent = "Check again to retry the live Sheet validation.";
+        action.href = "#attempt";
+        action.textContent = "View publishing history";
+        action.hidden = false;
       }} finally {{
         retry.disabled = false;
       }}
     }}
     retry.hidden = false;
-    retry.addEventListener("click", checkLiveSheet);
+    retry.addEventListener("click", () => {{
+      checkLiveSheet();
+      loadPublishingAttempt();
+    }});
     checkLiveSheet();
 
     loadPublishingAttempt();
-    const nextCheck = document.querySelector("#next-sheet-check");
-    if (nextCheck) {{
-      const scheduled = Date.parse(nextCheck.dateTime);
-      const now = Date.now();
-      if (now >= scheduled) {{
-        const minute = 60000;
-        const today = Math.floor(now / (1440 * minute)) * 1440 * minute;
-        const slots = nextCheck.dataset.slots.split(",").map(Number);
-        const elapsed = (now - today) / minute;
-        const nextSlot = slots.find(slot => slot > elapsed) ?? slots[0] + 1440;
-        const next = new Date(today + nextSlot * minute);
-        nextCheck.dateTime = next.toISOString();
-        const zone = "America/New_York";
-        const date = next.toLocaleDateString("en-US", {{
-          timeZone: zone, month: "long", day: "numeric", year: "numeric"
-        }});
-        const time = document.createElement("span");
-        time.textContent = next.toLocaleTimeString("en-US", {{
-          timeZone: zone, hour: "numeric", minute: "2-digit", timeZoneName: "short"
-        }});
-        nextCheck.replaceChildren(date, time);
-      }}
-    }}
   </script>
 </body>
 </html>
@@ -523,17 +437,9 @@ def build(report=None, password=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--validation-report", type=Path)
-    parser.add_argument("--checkpoint", type=Path)
     args = parser.parse_args()
-    report = None
-    if args.validation_report and args.validation_report.is_file():
-        report = json.loads(args.validation_report.read_text(encoding="utf-8"))
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(build(report, os.environ.get("DATA_STATUS_PASSWORD")), encoding="utf-8")
-    if args.checkpoint:
-        commit = check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        args.checkpoint.write_text(json.dumps(checkpoint(report, commit)) + "\n", encoding="utf-8")
+    args.output.write_text(build(os.environ.get("DATA_STATUS_PASSWORD")), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -15,7 +15,6 @@ def main():
         "scripts/build_data_status.py",
         "scripts/fetch_master_sheet.py",
         "scripts/master_sheet.py",
-        "scripts/sheet_checkpoint.py",
         "scripts/status_validation.py",
         "scripts/validate_api_contract.py",
         "scripts/requirements-api-contract.txt",

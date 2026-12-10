@@ -87,7 +87,7 @@ including Draft and Retired rows, requires approval for release validation.
 5. Reopen both apps with network access. Check that Bees appears with the
    expected image and content, and is stop 2 on the Green Trail.
 
-**Scheduled check:** [Check trail data](daily-data-check.md) validates the Sheet
-and can email failures once configured.
+The [publishing dashboard](https://trails.warringtoneac.org/status/) checks the
+live Sheet and shows when changes are ready for release review.
 
 See [Master Sheet workflow](master-sheet.md) for validation commands.

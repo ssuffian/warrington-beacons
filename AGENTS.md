@@ -107,11 +107,14 @@ Never repoint a released app to a moving
 `latest` endpoint, and never overwrite an older major version with a breaking
 schema.
 
-An ordinary site deployment must never regenerate served app JSON. After a
-successful scheduled check, **Prepare trail data release** validates v4 from
-a fresh Sheet snapshot, records changed data in a pull
-request, and publishes only after validation and merge succeed. A manual run
-opens a review pull request by default. Add a new major version only after its
+An ordinary site deployment must never regenerate served app JSON. Editors
+check the live Sheet on the publishing dashboard. The manually started
+**Prepare trail data release** workflow validates the selected API major (v5 by
+default) from a fresh Sheet snapshot and records changed data in a review pull
+request. Data is published only after that pull request is reviewed and merged.
+Keep only three workflows for this flow: Prepare trail data release, Protect
+published API contracts (schema immutability and app pins), and Deploy server
+files to Pages. Add a new major version only after its
 generator, fixtures, both apps and `server/api/versions.json` are ready.
 
 Treat `server/api/vN/schema.json` and its documented cross-record invariants as

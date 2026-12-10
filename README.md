@@ -56,10 +56,11 @@ mobile release mappings are recorded in [the build ledger](server/api/app-builds
 Keep older API majors and legacy URLs available for installed builds. Published
 schemas are immutable; breaking changes require a new major endpoint.
 
-Static website deployment publishes committed files under `server/`; it does
-not regenerate app data. **Prepare trail data release** validates and publishes
-changed data after a scheduled check passes. Manual runs default to a
-review pull request. The site serves the merged snapshot.
+The [publishing dashboard](https://trails.warringtoneac.org/status/) validates
+the live Sheet. **Prepare trail data release** validates a fresh snapshot and
+opens a review pull request. **Protect published API contracts** checks schema
+changes and app pins. **Deploy server files to Pages** serves the committed
+snapshot after review and merge.
 See the [data workflow](docs/data/master-sheet.md) for commands and ownership rules.
 
 ## Validation
@@ -73,6 +74,7 @@ python3 scripts/validate_api_contract.py server/api/v1/schema.json server/api/v1
 python3 scripts/validate_api_contract.py server/api/v2/schema.json server/api/v2/trails.json
 python3 scripts/validate_api_contract.py server/api/v3/schema.json server/api/v3/trails.json
 python3 scripts/validate_api_contract.py server/api/v4/schema.json server/api/v4/trails.json
+python3 scripts/validate_api_contract.py server/api/v5/schema.json server/api/v5/trails.json
 ```
 
 See [the script index](scripts/README.md) for data tooling and tests, and the

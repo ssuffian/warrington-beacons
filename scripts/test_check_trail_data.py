@@ -72,12 +72,18 @@ class TrailDataCheckTest(unittest.TestCase):
         self.assertIn('(v2, v3; Sheet/KML)', text)
         self.assertFalse((self.output/'v3/candidate.json').exists())
 
+    def test_report_states_whether_published_data_changed(self):
+        self.assertIn('Published data: changed.', write_report(self.output, [], matches_published=False))
+        self.assertIn('Published data: unchanged.', write_report(self.output, [], matches_published=True))
+        self.assertNotIn('Published data:', write_report(self.output, [{'version': 'v5', 'stage': 'Sheet/KML',
+                         'record': 'Beacons row 2', 'issue': 'Bad Minor', 'source': ''}]))
+
     def test_schema_errors_keep_the_json_path_and_version(self):
         self.save_source()
-        with patch('check_trail_data.validate_document', return_value=['$.landmarks[0].name: 4 is not of type string']):
+        with patch('check_trail_data.candidate_issues', return_value=[('$.landmarks[0].name: 4 is not of type string', True)]):
             problems = check_snapshot(self.source, self.kml, self.output, LEGACY_VERSIONS)
         self.assertEqual({p['version'] for p in problems}, {'v2', 'v3'})
-        self.assertTrue(all(p['stage'] == 'JSON schema/relationships' for p in problems))
+        self.assertTrue(all(p['stage'] == 'App update required' for p in problems))
         self.assertIn('$.landmarks[0].name', write_report(self.output, problems))
 
     def test_email_requires_configuration_and_sends_report_over_tls(self):
