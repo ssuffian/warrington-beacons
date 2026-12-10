@@ -45,9 +45,10 @@ jobs:
           DATA_STATUS_PASSWORD: ${{ secrets.DATA_STATUS_PASSWORD }}
         run: |
           test -n "$DATA_STATUS_PASSWORD" || { echo "::error::Set the DATA_STATUS_PASSWORD Actions secret."; exit 1; }
-          python3 scripts/build_data_status.py server/data-status/index.html \
+          python3 scripts/build_data_status.py server/status/index.html \
             --validation-report "$RUNNER_TEMP/data-status-check/report.json" \
-            --checkpoint server/data-status/checkpoint.json
+            --checkpoint server/status/checkpoint.json
+          python3 scripts/package_status_validator.py server/status/validator.zip
       - uses: actions/upload-pages-artifact@v3
         id: upload
         with:

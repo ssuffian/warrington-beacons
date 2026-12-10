@@ -81,7 +81,7 @@ including Draft and Retired rows, requires approval for release validation.
    trail data release > Run workflow**, select API version **v4**, and
    select **Publish immediately**. Leave that option off to review a PR
    before publishing.
-3. Check [App data changes](https://trails.warringtoneac.org/data-status/) for
+3. Check [App data changes](https://trails.warringtoneac.org/status/) for
    validation errors or the latest published changes.
 4. Confirm **Deploy server files to Pages** succeeds. The apps download the
    published data from their pinned API endpoint. Builds that support

@@ -51,15 +51,18 @@ For an on-demand release, start **Prepare trail data release** from `main`.
 The default opens a review pull request. Select **Publish immediately** with
 API version **v4** to publish automatically once validation passes.
 
-Share [App data status](https://trails.warringtoneac.org/data-status/) with
-Sheet editors for a before-and-after view of the latest published app data.
-**Last data update** is the exact time the data change was committed, in Eastern
-time. Website-only deployments leave the timestamp and comparison alone.
-The page shows when the Sheet was last validated, any blockers, and the next
-scheduled release check in Eastern time. Opening the page compares the
-current public Sheet tabs with the tabs used for the displayed validation.
-Pages refreshes the validation after a full scheduled check and during site
-deployments.
+Share [App data status](https://trails.warringtoneac.org/status/) with
+Sheet editors. Opening the page downloads the current public Sheet tabs and
+runs the release validator in the browser. **Check again** rereads those tabs.
+After a successful check, pending changes compare that candidate with the
+published app data. The page shows the latest published API and date, the
+public Android and iOS versions and their API pins, and the next scheduled
+release check in Eastern time. **Last deployed validation** shows the report
+bundled with the Pages deployment if a live check is temporarily unavailable.
+
+Editors can also use [in-Sheet Beacons checks](../../scripts/apps-script/README.md)
+for immediate reminders while editing hardware fields.
+
 The Pages workflow reads the status page password from the
 `DATA_STATUS_PASSWORD` Actions secret. The prompt hides the page in the browser.
 GitHub Pages still serves the generated HTML publicly.
