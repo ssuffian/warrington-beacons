@@ -131,10 +131,10 @@ class BeaconScanner @Inject constructor(
                 // so it must distinguish regions that share a major but range a
                 // different advertisement UUID (iBeacon vs AltBeacon frame).
                 Region(
-                    "park-beacons-${spec.uuid}-${spec.majorCode}",
+                    "park-beacons-${spec.uuid}-${spec.majorCode}-${spec.minorCode}",
                     Identifier.parse(spec.uuid),
                     Identifier.fromInt(spec.majorCode),
-                    null,
+                    spec.minorCode?.let(Identifier::fromInt),
                 )
             }
             this.regions = started

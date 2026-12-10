@@ -17,7 +17,7 @@ from fetch_master_sheet import SHEET_ID, tab_hashes
 from master_sheet import ROOT, tables
 from validate_api_contract import validate_document
 
-VERSIONS = ('v4',)
+VERSIONS = ('v5',)
 
 
 def source_details(source, record, issue):

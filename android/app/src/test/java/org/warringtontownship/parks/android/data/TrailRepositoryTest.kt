@@ -43,10 +43,10 @@ class TrailRepositoryTest {
     }
 
     @Test
-    fun `pins network data to API version four`() {
-        assertEquals("v4", TrailsApiContract.VERSION)
-        assertEquals("api/v4/trails.json", TrailsApiContract.DATA_PATH)
-        assertEquals("api/v4/talking-trails.kml", TrailsApiContract.KML_PATH)
+    fun `pins network data to API version five`() {
+        assertEquals("v5", TrailsApiContract.VERSION)
+        assertEquals("api/v5/trails.json", TrailsApiContract.DATA_PATH)
+        assertEquals("api/v5/talking-trails.kml", TrailsApiContract.KML_PATH)
     }
 
     @Test
@@ -60,11 +60,25 @@ class TrailRepositoryTest {
         val repo = TrailRepository(api)
         repo.loadData()
         val nike = repo.getLocations().first { it.id == "upper-nike-park" }
-        assertTrue(BeaconRegion(nike.iBeaconUUID, 6000) in repo.getBeaconRegions())
-        assertTrue(BeaconRegion(nike.iBeaconUUID, 20) in repo.getBeaconRegions())
+        assertTrue(BeaconRegion(requireNotNull(nike.iBeaconUUID), 6000) in repo.getBeaconRegions())
+        assertTrue(BeaconRegion(requireNotNull(nike.iBeaconUUID), 20) in repo.getBeaconRegions())
         assertEquals("LP-25", repo.getLandmarkByBeaconMinor(6001, 6000)?.id)
         assertEquals("EAC-5", repo.getLandmarkByBeaconMinor(4, 20)?.id)
         assertNull(repo.getLandmarkByBeaconMinor(6001, 20))
+    }
+
+    @Test
+    fun `ranges the complete per-beacon identifiers in v5`() = runBlocking {
+        val api = object : TrailsApiService {
+            override suspend fun getTrailKml(): okhttp3.ResponseBody = throw java.io.IOException("Offline KML")
+            override suspend fun getTrailsData(): TrailsData = Gson().fromJson(
+                File("../../server/api/v5/trails.json").readText(), TrailsData::class.java,
+            )
+        }
+        val repo = TrailRepository(api)
+        repo.loadData()
+        assertTrue(BeaconRegion("035a0617-0875-4cc7-a29c-be0caa8f557c", 6000, 6001) in repo.getBeaconRegions())
+        assertTrue(repo.getBeaconRegions().all { it.minorCode != null })
     }
 
     @Test

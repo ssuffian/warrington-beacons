@@ -76,16 +76,14 @@ including Draft and Retired rows, requires approval for release validation.
 
 1. Commit any new KML points and image files to the repository. Save the final
    edits in the shared Sheet.
-2. The scheduled release publishes changed v4 data after it passes
-   validation. For an earlier attempt, open **GitHub > Actions > Prepare
-   trail data release > Run workflow**, select API version **v4**, and
-   select **Publish immediately**. Leave that option off to review a PR
-   before publishing.
+2. Open **GitHub > Actions > Prepare trail data release > Run workflow**,
+   select API version **v5**, and run it. Review and merge the generated pull
+   request to publish the snapshot.
 3. Check [App data changes](https://trails.warringtoneac.org/status/) for
    validation errors or the latest published changes.
 4. Confirm **Deploy server files to Pages** succeeds. The apps download the
    published data from their pinned API endpoint. Builds that support
-   per-beacon Majors use `/api/v4/trails.json`.
+   per-beacon UUIDs use `/api/v5/trails.json`.
 5. Reopen both apps with network access. Check that Bees appears with the
    expected image and content, and is stop 2 on the Green Trail.
 

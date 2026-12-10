@@ -6,31 +6,15 @@ on:
       api_version:
         description: API major version to update from the master Sheet
         required: true
-        default: v4
+        default: v5
         type: choice
         options:
+          - v5
           - v4
           - v3
           - v2
-      publish:
-        description: Publish v4 immediately if validation passes
-        type: boolean
-        default: false
-  workflow_call:
-    inputs:
-      api_version:
-        type: string
-        required: true
-      publish:
-        type: boolean
-        required: true
-    outputs:
-      published:
-        description: Whether the app-data commit was merged and Pages was started
-        value: ${{ jobs.prepare.outputs.published }}
 
 permissions:
-  actions: write
   contents: write
   pull-requests: write
 
@@ -42,12 +26,9 @@ jobs:
   prepare:
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
-    outputs:
-      published: ${{ steps.publish.outputs.published }}
     env:
       BASE_BRANCH: ${{ github.event.repository.default_branch }}
       API_VERSION: ${{ inputs.api_version }}
-      PUBLISH: ${{ inputs.publish }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,10 +39,6 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check -r scripts/requirements-api-contract.txt
       - name: Generate and validate the release candidates
         run: |
-          if [[ "$PUBLISH" == true && "$API_VERSION" != v4 ]]; then
-            echo "::error::Automatic publication is enabled for v4."
-            exit 1
-          fi
           python3 scripts/fetch_master_sheet.py 1Pl3uBhqcJbEpxifa4ko2-RpFK4rOT44P /tmp/warrington-master-csv
           target="server/api/$API_VERSION"
           output="$RUNNER_TEMP/warrington-master-validation"
@@ -70,8 +47,7 @@ jobs:
           cp "$output/candidate.json" "$target/trails.json"
           cp server/talking-trails.kml "$target/talking-trails.kml"
           git add -- "$target/trails.json" "$target/talking-trails.kml"
-      - name: Record the release and publish when requested
-        id: publish
+      - name: Open a release pull request
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -79,7 +55,6 @@ jobs:
             echo "No published data changed."
             exit 0
           fi
-          base=$(git rev-parse HEAD)
           branch="data-release-${API_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -88,25 +63,9 @@ jobs:
           git push origin "$branch"
           body="$RUNNER_TEMP/data-release-pr.md"
           echo "Validated $API_VERSION data snapshot generated from the master spreadsheet and committed KML." > "$body"
-          if [[ "$PUBLISH" == true ]]; then
-            echo "This release is set to publish automatically after validation." >> "$body"
-          else
-            echo "Review the JSON and KML changes before merging to publish this snapshot." >> "$body"
-          fi
-          pr=$(gh pr create \
+          echo "Review the JSON and KML changes before merging to publish this snapshot." >> "$body"
+          gh pr create \
             --base "$BASE_BRANCH" \
             --head "$branch" \
             --title "Prepare $API_VERSION trail data release" \
-            --body-file "$body")
-          echo "$pr"
-          if [[ "$PUBLISH" == true ]]; then
-            remote_base=$(git ls-remote origin "refs/heads/$BASE_BRANCH" | cut -f1)
-            if [[ "$remote_base" != "$base" ]]; then
-              echo "::error::The default branch changed during validation. Rerun the release against the new base."
-              exit 1
-            fi
-            gh pr merge "$pr" --squash --match-head-commit "$(git rev-parse HEAD)"
-            # A merge made with GITHUB_TOKEN does not trigger the usual push workflow.
-            gh workflow run pages.yml --ref "$BASE_BRANCH"
-            echo "published=true" >> "$GITHUB_OUTPUT"
-          fi
+            --body-file "$body"

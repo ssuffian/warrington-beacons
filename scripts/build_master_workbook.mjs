@@ -27,7 +27,7 @@ for (const [name, rows] of Object.entries(tables)) {
     .filter(k => !excludedColumns[name]?.has(k))
     .filter(k => !(hasBeaconMajors && name === 'Locations' && k === 'beaconMajorCode'));
   const labels={
-    'Beacons':{id:'Minor',beaconMajor:'Major',sourceId:'Source Minor',sourceMajor:'Source Major',appStatus:'App Inclusion'},
+    'Beacons':{id:'Minor',beaconMajor:'Major',iBeaconUUID:'iBeacon UUID',altBeaconUUID:'AltBeacon UUID',sourceId:'Source Minor',sourceMajor:'Source Major',appStatus:'App Inclusion'},
     'Trails':{startRecordKey:'Start recordKey',endRecordKey:'End recordKey'},
     'Locations':{beaconMajorCode:'Major',iBeaconUUID:'iBeacon UUID',altBeaconUUID:'AltBeacon UUID'},
     'Trail Stops':{trailId:'Trail ID',stopOrder:'Stop Order',landmarkId:'Beacon Minor',forwardDistance:'Forward Distance',forwardInstructions:'Forward Instructions',reverseDistance:'Reverse Distance',reverseInstructions:'Reverse Instructions'},
@@ -56,7 +56,7 @@ for (const [name, rows] of Object.entries(tables)) {
   for (let i=0;i<headers.length;i++) {
     const k=headers[i];const col=sheet.getRangeByIndexes(1,i,rows.length,1);
     if (['id','sourceId','sourceMajor','trailId','landmarkId','pointIndex','beaconMajorCode'].includes(k)) col.setNumberFormat('0');
-    if (name==='Beacons' && k==='beaconMajor') {
+    if (name==='Beacons' && ['beaconMajor','id'].includes(k)) {
       col.setNumberFormat('0');
       col.format.columnWidth = 11;
       col.format.horizontalAlignment = 'center';
@@ -76,6 +76,7 @@ for (const [name, rows] of Object.entries(tables)) {
       }
     }
     if (['name','sourceRow','imagePath','sourceCoordinates','decision','coordinateReview'].includes(k)) col.format.columnWidth=44;
+    if (k==='iBeaconUUID' || k==='altBeaconUUID') col.format.columnWidth=41;
     if (k==='imagePath') col.format.font = {name:'Arial',size:10,color:'#0563C1',underline:'single'};
     if (k==='reviewStatus') {col.dataValidation={rule:{type:'list',values:['Needs Review','Approved']}};col.conditionalFormats.add('containsText',{text:'Needs Review',format:{fill:'#FFF0C2'}});}
     if (k==='appStatus') col.dataValidation={rule:{type:'list',values:['Active','Draft','Retired']}};

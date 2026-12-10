@@ -30,14 +30,14 @@ class MapServiceTest: XCTestCase {
     }
 
     func testApiVersionFourEndpoints() {
-        XCTAssertEqual(API_MAJOR_VERSION, "v4")
+        XCTAssertEqual(API_MAJOR_VERSION, "v5")
         XCTAssertEqual(
             getApiUrlString(baseUrlString: "https://trails.warringtoneac.org/", resource: "trails.json"),
-            "https://trails.warringtoneac.org/api/v4/trails.json"
+            "https://trails.warringtoneac.org/api/v5/trails.json"
         )
         XCTAssertEqual(
             getApiUrlString(baseUrlString: "https://trails.warringtoneac.org", resource: "talking-trails.kml"),
-            "https://trails.warringtoneac.org/api/v4/talking-trails.kml"
+            "https://trails.warringtoneac.org/api/v5/talking-trails.kml"
         )
     }
 

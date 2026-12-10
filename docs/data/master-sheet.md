@@ -36,20 +36,13 @@ matching uses UUID, major and minor; the apps do not use hardware MAC addresses.
 
 ## Generation and deployment
 
-Both mobile apps continue to read one atomic file:
+Both v5 mobile builds download the same atomic data snapshot at
+[`/api/v5/trails.json`](https://trails.warringtoneac.org/api/v5/trails.json).
 
-`https://trails.warringtoneac.org/warrington-trails.json`
-
-The [scheduled data check](daily-data-check.md) polls the live Sheet every half
-hour and validates changes. After a
-scheduled check passes, **Prepare trail data release** downloads the four public
-tabs again, validates them with `server/talking-trails.kml`, and publishes
-changed v4 data through a release pull request. Failed validation
-preserves the last successful app data.
-
-For an on-demand release, start **Prepare trail data release** from `main`.
-The default opens a review pull request. Select **Publish immediately** with
-API version **v4** to publish automatically once validation passes.
+The [scheduled data check](daily-data-check.md) validates changes to the Sheet.
+Start **Prepare trail data release** from `main` and select **v5** to generate
+a release pull request. Review and merge the pull request to publish the new
+snapshot. Failed validation preserves the last successful app data.
 
 Share [App data status](https://trails.warringtoneac.org/status/) with
 Sheet editors. Opening the page downloads the current public Sheet tabs and
@@ -57,7 +50,7 @@ runs the release validator in the browser. **Check again** rereads those tabs.
 After a successful check, pending changes compare that candidate with the
 published app data. The page shows the latest published API and date, the
 public Android and iOS versions and their API pins, and the next scheduled
-release check in Eastern time. **Last deployed validation** shows the report
+Sheet check in Eastern time. **Last deployed validation** shows the report
 bundled with the Pages deployment if a live check is temporarily unavailable.
 
 Editors can also use [in-Sheet Beacons checks](../../scripts/apps-script/README.md)
@@ -67,29 +60,30 @@ The Pages workflow reads the status page password from the
 `DATA_STATUS_PASSWORD` Actions secret. The prompt hides the page in the browser.
 GitHub Pages still serves the generated HTML publicly.
 
-For v2 through v4, every KML route with a canonical `trailId` must have a matching
+For v2 through v5, every KML route with a canonical `trailId` must have a matching
 row in the Trails tab, and every Trails row must have a matching KML route.
 Missing rows block generation and identify each omitted Trail ID in the
 validation report. Routes with no beacon stops remain valid. To keep a planned
 route outside app data, do not assign it an app `trailId` in KML until its
 approved Trails row is ready.
 
-The workflow defaults to **v4**. Older clients continue to use their published
+The workflow defaults to **v5**. Older clients continue to use their published
 versions. Content can change within a major version while field names, types
 and relationships stay fixed. A
 breaking contract change requires implementing a new `/api/vN/` generator,
 updating both apps, and adding that version to the workflow and
 `server/api/versions.json` before it can be published.
 
-The current contract is `server/api/v4/schema.json`. Places use their
-`recordKey` as `id`. Physical beacons have both `beaconMajor` and
-`beaconMinor`. Different beacons at a location can have different Majors. Trails may
+The current contract is `server/api/v5/schema.json`. Places use their
+`recordKey` as `id`. Physical beacons have a `beaconMajor`, a
+`beaconMinor`, and an `iBeaconUUID`, an `altBeaconUUID`, or both. v4 stores
+UUIDs on Locations and supports different Majors at one location. Trails may
 carry beacon-free `start` and `end` points, and any number of tour stops,
 including stops without beacons. v3 supports a single Major per location.
 v2 also identifies places by Minor and omits beacon-free places, trail
 start/end points, and single-stop tours.
 
-All three contracts use the same string
+v2 through v5 use the same string
 Trail ID in the Trails sheet, Stop Content sheet, and KML `trailId` metadata.
 The generator canonicalizes editor capitalization and spaces to lowercase
 kebab-case. Trails with no associated beacons are valid and contain route
@@ -102,13 +96,13 @@ For a local validation run:
 python3 scripts/master_sheet.py \
   outputs/master/warrington-master-review.xlsx \
   --kml server/talking-trails.kml \
-  --api-version v4 \
+  --api-version v5 \
   --output-dir outputs/master-tour-stop-validation
 ```
 
 The command writes `validation.csv`, `candidate.json` and `changes.diff` outside
 the served directory. After review, `candidate.json` is the generated form of
-`server/warrington-trails.json`.
+`server/api/v5/trails.json`.
 
 The release workflow reads public Google Sheet tabs by name with:
 
@@ -136,19 +130,16 @@ may sit beside one. A Stop Content row for a start or end leaves `Stop Order`
 blank: the start row's Forward columns lead to stop 1, and the end row's Reverse
 columns lead back from the end to the last stop.
 
-On Beacons, enter the `Major` and `Minor` broadcast by each physical beacon.
-Both are whole numbers from 0 to 65535. Minors must be unique. Leave both
-blank for a place without a physical beacon. v4 lists that place without
-`beaconMajor` or `beaconMinor`. Use a Locations id in `location`.
+On Beacons, enter the **Major**, **Minor**, and **iBeacon UUID** or
+**AltBeacon UUID** broadcast by each physical beacon. Enter both UUIDs if
+the device broadcasts both frame types. Major and Minor are whole numbers
+from 0 to 65535. Active Minors are unique across the app. Leave all four
+fields blank for a place without a physical beacon. Use a Locations ID in
+`location`.
 
-The local workbook’s initial beacon Majors come from the previous Locations
-settings. Confirm the value against the hardware when programming or
-replacing a beacon. If a draft beacon has no known location configuration,
-its initial Major is blank.
-
-Release validation requires a Major on every active beacon. The Locations tab
-supplies the UUIDs. When deliberately preparing a legacy v2 or v3 snapshot,
-mixed Majors still block that version's release.
+When preparing a legacy release, v4 still uses location-level UUIDs.
+v2 and v3 also require one Major per location. Installed builds remain
+pinned to their original API version.
 
 To move an older Sheet whose Beacons tab still holds `trailId` and `stopOrder`
 into this layout (this never publishes data):

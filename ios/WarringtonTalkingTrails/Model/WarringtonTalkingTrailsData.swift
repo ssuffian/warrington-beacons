@@ -23,6 +23,6 @@ struct TrailLocation: Codable {
     var name: String
     var address: String
     var beaconMajorCode: Int?
-    var iBeaconUUID: String
-    var altBeaconUUID: String
+    var iBeaconUUID: String?
+    var altBeaconUUID: String?
 }

@@ -3,11 +3,10 @@
 **Check trail data** downloads the public Sheet at :23 and :53 every hour.
 If the tabs and repository match the last completed check on the status page,
 the run ends before validation or deployment. A previously blocked Sheet
-needs another full check when the Sheet or repository changes. A validated
-release that has yet to reach production is retried. Choose **Run workflow**
+needs another full check when the Sheet or repository changes. Choose **Run workflow**
 and **Validate even when the Sheet has not changed** for a fresh report.
 
-The check validates one v4 snapshot. It runs the release generator's
+The check validates one v5 snapshot. It runs the release generator's
 Sheet/KML checks, then validates each successful candidate against its published
 JSON schema and cross-record rules. The report includes all reported failures,
 the affected API versions and, where available, the Sheet row, current value
@@ -17,10 +16,9 @@ Read the result in the workflow summary or download the **trail-data-check**
 artifact. It contains `report.txt`, `report.json`, validation CSVs, generator
 logs and any valid candidates.
 
-After a scheduled check passes, the separate **Prepare trail data release**
-workflow validates a fresh snapshot and publishes changed v4 data. The
-validation job itself has read-only repository permissions. Running it manually
-reports validation results without starting a release.
+After a scheduled check passes, run **Prepare trail data release** to
+validate a fresh snapshot and open a review pull request. Merging that pull
+request publishes the data. The scheduled check can refresh the status page.
 
 ## Enable the schedule
 

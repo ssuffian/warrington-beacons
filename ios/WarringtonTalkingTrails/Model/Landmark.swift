@@ -19,6 +19,8 @@ struct Landmark: Hashable, Codable, Identifiable {
     // matched by a beacon.
     var beaconMinor: Int?
     var beaconMajor: Int?
+    var iBeaconUUID: String?
+    var altBeaconUUID: String?
     var name: String
     var imageName: String
     var imagePath: String?
@@ -69,7 +71,7 @@ struct Landmark: Hashable, Codable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, beaconMinor, beaconMajor, name, imageName, imagePath, location, coordinates, category
+        case id, beaconMinor, beaconMajor, iBeaconUUID, altBeaconUUID, name, imageName, imagePath, location, coordinates, category
         case description, longDescription, latitudeDelta, longitudeDelta
         case imageAlt, isOpen, trailDistanceDescription
     }
@@ -79,6 +81,8 @@ struct Landmark: Hashable, Codable, Identifiable {
         id = try container.decode(String.self, forKey: .id)
         beaconMinor = try container.decodeIfPresent(Int.self, forKey: .beaconMinor)
         beaconMajor = try container.decodeIfPresent(Int.self, forKey: .beaconMajor)
+        iBeaconUUID = try container.decodeIfPresent(String.self, forKey: .iBeaconUUID)
+        altBeaconUUID = try container.decodeIfPresent(String.self, forKey: .altBeaconUUID)
         name = try container.decode(String.self, forKey: .name)
         imagePath = try container.decodeIfPresent(String.self, forKey: .imagePath)
         location = try container.decodeIfPresent(String.self, forKey: .location)

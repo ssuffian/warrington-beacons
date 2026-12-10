@@ -8,6 +8,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from master_sheet import ROOT, KNS, canonical_trail_id, normalize_image_path, read_kml, tables, validate
+from migrate_beacon_uuids import migrate as migrate_beacon_uuids
 from migrate_tour_stops import OLD_ORDER, OLD_TRAIL, migrate
 
 
@@ -123,6 +124,27 @@ class MasterValidationTest(unittest.TestCase):
         insects['beaconMajor'] = ''
         self.assertTrue(any('Major must be a whole number' in e['issue']
                             for e in self.generate('v4')[1]))
+
+    def test_v5_uses_uuid_fields_from_the_beacon_row(self):
+        legacy, errors = self.generate()
+        self.assertEqual(errors, [])
+        incomplete = set(migrate_beacon_uuids(self.tables, legacy))
+        active = {row['recordKey'] for row in self.tables['Beacons'] if row['appStatus'] == 'Active'}
+        self.assertFalse(incomplete & active)
+        insects = next(row for row in self.tables['Beacons'] if row['recordKey'] == 'LP-25')
+        alt_uuid = '8cadcc31-b1cb-4b7d-93ae-779723d9a714'
+        insects.update(beaconMajor='6000', altBeaconUUID=alt_uuid, iBeaconUUID='')
+        data, errors = self.generate('v5')
+        self.assertEqual(errors, [])
+        row = next(row for row in data['landmarks'] if row['id'] == 'LP-25')
+        self.assertEqual(row['beaconMajor'], 6000)
+        self.assertEqual(row['altBeaconUUID'], alt_uuid)
+        self.assertNotIn('iBeaconUUID', row)
+        self.assertTrue(all('altBeaconUUID' not in row for row in data['locations']))
+
+        insects['altBeaconUUID'] = ''
+        _, errors = self.generate('v5')
+        self.assertIn({'record': 'LP-25', 'issue': 'Enter an iBeacon UUID or AltBeacon UUID'}, errors)
 
     def test_locations_need_no_major_column_with_per_beacon_majors(self):
         baseline, errors = self.generate()

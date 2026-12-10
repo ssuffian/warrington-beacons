@@ -80,18 +80,21 @@ class LandmarkService {
                 landmarksByCategory[landmark.category]?.append(landmark)
             }
 
-            // CoreLocation ranges iBeacon frames. Each beacon supplies its
-            // Major, and its location supplies the UUID.
-            let beaconRegions = landmarks.compactMap { landmark -> (uuid: String, major: CLBeaconMajorValue)? in
-                guard landmark.beaconMinor != nil, let id = landmark.location,
-                      let location = locationsById[id],
-                      let major = landmark.beaconMajor ?? location.beaconMajorCode,
+            let beaconRegions = landmarks.compactMap { landmark -> BeaconScanner.Region? in
+                guard let minor = landmark.beaconMinor,
+                      let minorValue = CLBeaconMinorValue(exactly: minor) else { return nil }
+                let location = landmark.location.flatMap { locationsById[$0] }
+                guard let major = landmark.beaconMajor ?? location?.beaconMajorCode,
                       let majorValue = CLBeaconMajorValue(exactly: major) else { return nil }
-                return (location.iBeaconUUID, majorValue)
+                if let uuid = landmark.iBeaconUUID {
+                    return (uuid, majorValue, minorValue)
+                }
+                guard landmark.altBeaconUUID == nil, let uuid = location?.iBeaconUUID else { return nil }
+                return (uuid, majorValue, nil)
             }
-            let legacyRegions = sitesByMajor.values.compactMap { site -> (uuid: String, major: CLBeaconMajorValue)? in
+            let legacyRegions = sitesByMajor.values.compactMap { site -> BeaconScanner.Region? in
                 guard let major = CLBeaconMajorValue(exactly: site.beaconMajorCode) else { return nil }
-                return (site.iBeaconUUID, major)
+                return (site.iBeaconUUID, major, nil)
             }
             BeaconScanner.shared.updateBeaconRegions(beaconRegions + legacyRegions)
 

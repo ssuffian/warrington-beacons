@@ -1,4 +1,4 @@
-"""Render the public status page for the committed v4 app data."""
+"""Render the status page for the published app data."""
 
 import argparse
 from datetime import datetime, timedelta, timezone
@@ -15,8 +15,8 @@ from fetch_master_sheet import SHEET_ID, tab_urls
 from sheet_checkpoint import checkpoint
 
 ROOT = Path(__file__).resolve().parents[1]
-APP_DATA = "server/api/v4/trails.json"
-PREVIOUS_APP_DATA = "server/api/v3/trails.json"
+APP_DATA = "server/api/v5/trails.json"
+PREVIOUS_APP_DATA = "server/api/v4/trails.json"
 STORE_LINKS = {
     "ios": ("iOS", "https://apps.apple.com/us/app/id1532727572", "App Store"),
     "android": ("Android", "https://play.google.com/store/apps/details?id=org.warringtontownship.talkingtrails", "Google Play"),
@@ -51,15 +51,6 @@ DIRECTIONS = {
 
 def load_snapshot(commit, path=APP_DATA):
     return json.loads(check_output(["git", "show", f"{commit}:{path}"], cwd=ROOT))
-
-
-def previous_major_snapshot(commit):
-    snapshot = load_snapshot(commit, PREVIOUS_APP_DATA)
-    majors = {row["id"]: row.pop("beaconMajorCode") for row in snapshot["locations"]}
-    for row in snapshot["landmarks"]:
-        if "beaconMinor" in row:
-            row["beaconMajor"] = majors[row["location"]]
-    return snapshot
 
 
 def record_names(snapshot):
@@ -273,7 +264,7 @@ def build(report=None, password=None):
         text=True,
     ).splitlines()
     commit, timestamp = release.split()
-    previous = load_snapshot(history[0].split()[0]) if history else previous_major_snapshot(commit)
+    previous = load_snapshot(history[0].split()[0]) if history else load_snapshot(commit, PREVIOUS_APP_DATA)
     updated = display_datetime(datetime.fromisoformat(timestamp))
     current = load_snapshot(commit)
     changes = render_changes(previous, current)
@@ -320,12 +311,12 @@ def build(report=None, password=None):
     <div class="mast"><div class="mast-copy"><h1>Publishing dashboard</h1></div></div>
     <div class="metrics" aria-label="Publishing overview">
       <div><span>Live validation issues</span><strong id="issue-count">—</strong></div>
-      <div class="schedule"><span>Next scheduled check</span>{next_check or "Schedule unavailable"}</div>
-      <div><span>Last scheduled run</span><strong id="attempt-kpi">Unavailable</strong></div>
+      <div class="schedule"><span>Next scheduled Sheet check</span>{next_check or "Schedule unavailable"}</div>
+      <div><span>Last scheduled Sheet check</span><strong id="attempt-kpi">Unavailable</strong></div>
       <div><span>Published data API</span><strong>{api_version}</strong></div>
     </div>
     <div class="workspace">
-      <nav aria-label="Dashboard views"><a href="#live-check">Live validation</a><a href="#attempt">Publishing run</a><a href="#release">Release details</a></nav>
+      <nav aria-label="Dashboard views"><a href="#live-check">Live validation</a><a href="#attempt">Validation history</a><a href="#release">Release details</a></nav>
       <div class="views">
       <section id="live-check" class="panel validation" data-tabs="{live_tabs}">
         <div class="card-head"><h2>Live Sheet validation</h2><button id="check-again" type="button" hidden>Check again</button></div>
@@ -336,11 +327,11 @@ def build(report=None, password=None):
         <section class="published" id="pending-changes" hidden><h3>Pending changes</h3><div></div></section>
         <small id="check-time"></small>
       </section>
-      <section class="panel" id="attempt"><h2>Last scheduled publishing attempt</h2>
+      <section class="panel" id="attempt"><h2>Last scheduled Sheet check</h2>
         <p id="attempt-result">Attempt details unavailable.</p><div id="attempt-date" class="attempt-time"></div>
         <details id="attempt-issues" hidden><summary></summary><ul class="issue-list"></ul></details>
         <details><summary>Last deployed validation</summary><div class="attempt-time">{checked}</div>{validation}</details>
-        <a id="run-link" href="https://github.com/ssuffian/warrington-beacons/actions/workflows/check-trail-data.yml">View publishing runs ↗</a>
+        <a id="run-link" href="https://github.com/ssuffian/warrington-beacons/actions/workflows/check-trail-data.yml">View scheduled checks ↗</a>
       </section>
     <section class="panel release" id="release"><div><h2>Published data</h2>
       <dl class="release-row"><div><dt>Data API</dt><dd><a class="api" href="/api/{api_version}/trails.json">{api_version}</a></dd></div>
@@ -476,6 +467,11 @@ def build(report=None, password=None):
           live.classList.add("clear");
           result.textContent = report.changed ? "Changes ready to publish" : "Published data is up to date";
           description.textContent = report.changed ? "The live Sheet passed validation." : "The live Sheet matches the published release.";
+          if (report.changed) {{
+            action.href = "https://github.com/ssuffian/warrington-beacons/actions/workflows/prepare-data-release.yml";
+            action.textContent = "Prepare release for review ↗";
+            action.hidden = false;
+          }}
           stamp.textContent = `Checked at ${{checked}}`;
           if (report.changed) {{
             // The release diff renderer escapes each Sheet value before producing HTML.
