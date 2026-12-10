@@ -102,8 +102,8 @@ def write_report(output, problems, run_url='', *, sheet_tabs=None, matches_publi
             key = tuple(problem.get(k, '') for k in ('stage', 'record', 'issue', 'source'))
             grouped.setdefault(key, []).append(problem['version'])
         lines.append(f'{len(grouped)} distinct problem(s):')
-        for index, ((stage, record, issue, source), versions) in enumerate(grouped.items(), 1):
-            lines.extend(['', f'{index}. {record} ({", ".join(versions)}; {stage})',
+        for index, ((stage, record, issue, source), affected_versions) in enumerate(grouped.items(), 1):
+            lines.extend(['', f'{index}. {record} ({", ".join(affected_versions)}; {stage})',
                           f'   {issue}'])
             if source:
                 lines.append(f'   {source}')
@@ -112,7 +112,7 @@ def write_report(output, problems, run_url='', *, sheet_tabs=None, matches_publi
     text = '\n'.join(lines) + '\n'
     output.mkdir(parents=True, exist_ok=True)
     (output/'report.txt').write_text(text)
-    report = {'status': status, 'checkedAt': checked_at, 'problems': problems}
+    report = {'status': status, 'checkedAt': checked_at, 'problems': problems, 'versions': versions}
     if sheet_tabs is not None:
         report['sheetTabs'] = sheet_tabs
     if matches_published is not None:

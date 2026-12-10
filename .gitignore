@@ -10,6 +10,7 @@ android/PlayStoreAssets/*
 __pycache__/
 android/.kotlin/
 server/status/checkpoint.json
+server/status/publishing-attempt.json
 server/status/index.html
 server/status/validator.zip
 

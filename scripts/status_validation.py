@@ -37,8 +37,21 @@ class LiveCheck:
         changes = render_changes(self.published, self.candidate) if data_changed else ""
         if map_changed:
             changes = "<p>The KML map file has unpublished changes.</p>" + changes
+        moved_uuids = VERSION == "v4" and errors and all(
+            error["source"].startswith("Locations row")
+            and error["message"] in ("Invalid iBeaconUUID", "Invalid altBeaconUUID")
+            for error in errors
+        ) and any(
+            {"iBeacon UUID", "AltBeacon UUID", "iBeaconUUID", "altBeaconUUID"}.intersection(row)
+            for row in self.rows.get("Beacons", [])
+        ) and not any(
+            {"iBeaconUUID", "altBeaconUUID"}.intersection(row)
+            for row in self.rows.get("Locations", [])
+        )
         return json.dumps({
             "errors": errors,
+            "summary": ("v4 expects UUIDs on Locations. The Sheet stores them on Beacons."
+                        if moved_uuids else ""),
             "changed": data_changed or map_changed,
             "changes": changes,
         })

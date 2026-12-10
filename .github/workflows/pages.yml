@@ -40,6 +40,13 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: python3 scripts/check_trail_data.py --output-dir "$RUNNER_TEMP/data-status-check"
+      - name: Read last scheduled publishing attempt
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 scripts/build_publishing_attempt.py "$GITHUB_REPOSITORY" "$BASE_BRANCH" server/status/publishing-attempt.json
       - name: Build app data status page
         env:
           DATA_STATUS_PASSWORD: ${{ secrets.DATA_STATUS_PASSWORD }}
