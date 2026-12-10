@@ -150,7 +150,7 @@ def render_changes(previous, current):
                     f'<th scope="col">After</th></tr></thead><tbody>{rows}</tbody></table></article>'
                 )
         if cards:
-            sections.append(f'<section><h3>{title}</h3>{"".join(cards)}</section>')
+            sections.append(f'<details><summary>{title} ({len(cards)})</summary>{"".join(cards)}</details>')
     return "".join(sections) or "<p>No changes to show.</p>"
 
 
@@ -205,6 +205,22 @@ def render_validation(report, names):
         heading = headings.get(report.get("matchesPublished"), "Sheet passed validation")
         return f'<section class="validation clear"><h2>{heading}</h2></section>'
 
+    uuid_fields = {"Invalid iBeaconUUID": "iBeacon UUID", "Invalid altBeaconUUID": "AltBeacon UUID"}
+    if report["problems"] and all(item["issue"] in uuid_fields for item in report["problems"]):
+        locations = {}
+        for item in report["problems"]:
+            source = item["source"] or item["record"]
+            locations.setdefault(source, []).append(uuid_fields[item["issue"]])
+        rows = "".join(
+            f'<li><strong>{escape(source)}</strong><p>{escape(", ".join(fields))}</p></li>'
+            for source, fields in locations.items()
+        )
+        return (
+            '<section class="validation"><h3>Publication blocked</h3>'
+            '<p>Some rows are missing valid beacon UUIDs.</p>'
+            f'<details><summary>Affected rows ({len(locations)})</summary><ul>{rows}</ul></details></section>'
+        )
+
     problems = {}
     for item in report["problems"]:
         if item["stage"] in ("Input/runtime", "Generator"):
@@ -241,7 +257,7 @@ def render_public_apps(manifest):
             f'<td>{version}</td><td>{data_api}</td></tr>'
         )
     return f"""<section class="public-apps" aria-labelledby="public-apps-title">
-      <h2 id="public-apps-title">Public app versions</h2>
+      <h3 id="public-apps-title">Public app versions</h3>
       <table>
         <thead><tr><th scope="col">App</th><th scope="col">Version (build)</th><th scope="col">Data API</th></tr></thead>
         <tbody>{"".join(rows)}</tbody>
@@ -268,16 +284,18 @@ def build(report=None, password=None):
     validation = render_validation(report, record_names(current))
     checked = display_datetime(datetime.fromisoformat(report["checkedAt"])) if report else "Unavailable"
     next_check = render_next_check(datetime.now(timezone.utc))
-    schedule = f'<div><dt>Next scheduled publishing check</dt><dd>{next_check}</dd></div>' if next_check else ""
+    brand = '<a class="brand" href="/"><img src="/site/app-icon.png" width="32" height="32" alt="">Warrington Talking Trails</a>'
+    css = (ROOT / "scripts/status/status.css").read_text()
+    issues_js = (ROOT / "scripts/status/issues.js").read_text()
     prompt, hidden = "", ""
     if password:
         hidden = " hidden"
         digest = sha256(password.encode("utf-8")).hexdigest()
         prompt = f"""
   <main id="unlock" data-digest="{digest}">
-    <header><p>Warrington Talking Trails</p></header>
-    <h1>App data status</h1>
-    <form id="unlock-form">
+    <header>{brand}</header>
+    <div class="hero"><h1>App data status</h1></div>
+    <form class="panel" id="unlock-form">
       <label for="status-password">Page password</label>
       <div class="unlock-controls">
         <input id="status-password" type="password" autocomplete="current-password" required>
@@ -293,92 +311,41 @@ def build(report=None, password=None):
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>App data status | Warrington Talking Trails</title>
-  <style>
-    :root {{
-      color-scheme: light; color: #202924; background: #fbfbf7;
-      font: 1rem/1.5 system-ui, sans-serif; --muted: #536258; --rule: #d4dbd2; --green: #254d37;
-    }}
-    body {{ margin: 0; border-top: 4px solid var(--green); }}
-    main {{ max-width: 45rem; margin: 0 auto; padding: 0 1.25rem 3rem; }}
-    header {{ display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem;
-      padding: .85rem 0; border-bottom: 1px solid var(--rule); font-size: .85rem; }}
-    header p {{ margin: 0; color: var(--muted); }}
-    header a {{ color: var(--green); font-weight: 650; text-underline-offset: .2em; }}
-    #unlock {{ max-width: 31rem; }}
-    #unlock label {{ display: block; margin-bottom: .35rem; font-size: .9rem; font-weight: 650; }}
-    .unlock-controls {{ display: flex; flex-wrap: wrap; gap: .55rem; }}
-    .unlock-controls input, .unlock-controls button {{ min-height: 2.65rem; font: inherit; padding: .4rem .65rem; border-radius: .22rem; }}
-    .unlock-controls input {{ flex: 1 1 12rem; min-width: 0; border: 1px solid #7a887d; background: white; color: inherit; }}
-    .unlock-controls button {{ border: 1px solid var(--green); color: white; background: var(--green); cursor: pointer; }}
-    #unlock-error {{ color: #8b3e22; font-size: .85rem; }}
-    h1 {{ font: 400 clamp(2.1rem, 6vw, 3.1rem)/1.1 Georgia, serif; letter-spacing: -.035em; margin: 1.4rem 0 1.2rem; }}
-    h2 {{ margin: 0; font-size: 1.15rem; font-weight: 680; }}
-    .validation {{ padding: .85rem 1rem; border-left: 3px solid var(--rule); }}
-    .validation.blocked {{ background: #f8f0e4; border-color: #a66934; }}
-    .validation.clear {{ background: #edf2ea; border-color: var(--green); }}
-    .validation ul {{ margin: .65rem 0 0; padding: 0; list-style: none; }}
-    .validation li {{ overflow-wrap: anywhere; }}
-    .validation li + li {{ margin-top: .55rem; }}
-    .validation li p {{ margin: 0; font-size: .9rem; }}
-    .validation small {{ display: block; color: var(--muted); font-size: .78rem; }}
-    .timing {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem 1rem;
-      border-bottom: 1px solid var(--rule); margin: 0 0 1.15rem; padding: .9rem 0; }}
-    .timing dt {{ color: var(--muted); font-size: .78rem; }}
-    .timing dd {{ margin: .12rem 0 0; font-size: .9rem; }}
-    time span {{ display: block; font-variant-numeric: tabular-nums; }}
-    .public-apps {{ margin: 0 0 1.15rem; }}
-    .public-apps table {{ margin-top: .3rem; font-size: .9rem; }}
-    .public-apps a {{ display: block; color: var(--green); font-size: .78rem; font-weight: 400; }}
-    .public-apps th, .public-apps td {{ padding-top: .4rem; padding-bottom: .4rem; }}
-    .published section {{ margin: .65rem 0 1rem; }}
-    .published section > h3 {{ margin: 0 0 .25rem; color: var(--muted); font-size: .78rem; font-weight: 600; }}
-    article + article {{ margin-top: .7rem; border-top: 1px solid var(--rule); padding-top: .6rem; }}
-    article h4, article p {{ margin: 0 0 .15rem; }}
-    article h4 {{ font-size: 1rem; }}
-    table {{ border-collapse: collapse; width: 100%; table-layout: fixed; text-align: left; }}
-    th, td {{ padding: .25rem .65rem .25rem 0; vertical-align: top; overflow-wrap: anywhere; }}
-    thead th {{ color: var(--muted); font-weight: 500; font-size: .78rem; }}
-    th:first-child {{ width: 38%; }}
-    tbody tr {{ border-top: 1px solid var(--rule); }}
-    tbody th {{ font-weight: 500; }}
-    td {{ white-space: pre-wrap; font-variant-numeric: tabular-nums; }}
-    td:last-child {{ color: var(--green); }}
-    @media (max-width: 520px) {{
-      .timing {{ grid-template-columns: 1fr; }}
-      .timing div {{ display: grid; grid-template-columns: 1fr 1.6fr; gap: .5rem; align-items: baseline; }}
-      .timing dd {{ margin: 0; }}
-    }}
-  </style>
+  <style>{css}</style>
 </head>
 <body>
   {prompt}
   <main id="status"{hidden}>
-    <header>
-      <p>Warrington Talking Trails</p>
-      <a href="https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit">Open master Sheet</a>
-    </header>
-    <h1>App data status</h1>
-    <section id="live-check" class="validation" data-tabs="{live_tabs}">
-      <h2>Live Sheet validation ({api_version})</h2>
-      <p id="live-result" role="status">Enable JavaScript to check the live Sheet.</p>
-      <button id="check-again" type="button" hidden>Check again</button>
-      <ul id="live-errors"></ul>
-    </section>
-    <section class="published" id="pending-changes" hidden>
-      <h2>Pending changes</h2>
-      <div></div>
-    </section>
-    <dl class="timing">
-      <div><dt>Last published data · {api_version}</dt><dd>{updated}</dd></div>
-      <div><dt>Last deployed Sheet check</dt><dd>{checked}</dd></div>
-      {schedule}
-    </dl>
-    <details><summary>Last deployed validation</summary>{validation}</details>
-    {public_apps}
-    <p><a href="https://github.com/ssuffian/warrington-beacons/actions/workflows/check-trail-data.yml">Scheduled publishing runs</a></p>
-    <section class="published"><h2>Latest published changes</h2>{changes}</section>
+    <header>{brand}<a href="https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit">Open master Sheet ↗</a></header>
+    <div class="hero"><h1>App data status</h1><p>{len(current["trails"])} published trails · {len(current["landmarks"])} places</p></div>
+    <div class="grid">
+      <section id="live-check" class="panel validation" data-tabs="{live_tabs}">
+        <div class="card-head"><h2>Live Sheet vs. published data</h2>
+          <button id="check-again" type="button" hidden>Check again</button></div>
+        <div class="signal" role="status"><div><strong id="live-result">Live check unavailable</strong>
+          <p id="live-description">Enable JavaScript to compare the live Sheet with {api_version}.</p></div></div>
+        <details id="live-issues" hidden><summary></summary><ul class="issue-list" id="live-errors"></ul></details>
+        <section class="published" id="pending-changes" hidden><h3>Pending changes</h3><div></div></section>
+        <small id="check-time"></small>
+      </section>
+      <section class="panel" id="attempt"><h2>Last scheduled publishing attempt</h2>
+        <p id="attempt-result">Attempt details unavailable.</p><div id="attempt-date" class="attempt-time"></div>
+        <details id="attempt-issues" hidden><summary></summary><ul class="issue-list"></ul></details>
+        <details><summary>Last deployed validation</summary><div class="attempt-time">{checked}</div>{validation}</details>
+        <div class="panel-footer"><a id="run-link" href="https://github.com/ssuffian/warrington-beacons/actions/workflows/check-trail-data.yml">View publishing runs ↗</a></div>
+      </section>
+
+      <section class="panel schedule"><h2>Next scheduled publishing check</h2>{next_check or "Schedule unavailable"}</section>
+      <section class="panel release"><h2>Published data</h2>
+        <dl class="release-row"><div><dt>Latest API</dt><dd><a class="api" href="/api/{api_version}/trails.json">{api_version}</a></dd></div>
+          <div><dt>Published</dt><dd>{updated}</dd></div></dl>
+        {public_apps}
+      </section>
+    </div>
+    <details class="panel history published"><summary>Latest published changes</summary>{changes}</details>
   </main>
   <script type="module">
+    {issues_js}
     async function sha256Hex(bytes) {{
       const hash = await crypto.subtle.digest("SHA-256", bytes);
       return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -426,10 +393,17 @@ def build(report=None, password=None):
     const retry = document.querySelector("#check-again");
     const pending = document.querySelector("#pending-changes");
 
+    const description = document.querySelector("#live-description");
+    const disclosure = document.querySelector("#live-issues");
+    const stamp = document.querySelector("#check-time");
     async function checkLiveSheet() {{
       retry.disabled = true;
       pending.hidden = true;
       errors.replaceChildren();
+      disclosure.hidden = true;
+      disclosure.open = false;
+      description.textContent = "Comparing the current Sheet with published {api_version} data.";
+      stamp.textContent = "";
       live.classList.remove("clear", "blocked");
       result.textContent = "Checking the live Sheet…";
       try {{
@@ -452,22 +426,14 @@ def build(report=None, password=None):
         const checked = new Date().toLocaleTimeString([], {{ hour: "numeric", minute: "2-digit" }});
         if (report.errors.length) {{
           live.classList.add("blocked");
-          result.textContent = `Checked at ${{checked}} · ${{report.errors.length}} issue(s) block publication.`;
-          for (const error of report.errors) {{
-            const item = document.createElement("li");
-            item.textContent = error.message;
-            if (error.source) {{
-              const source = document.createElement("small");
-              source.textContent = error.source;
-              item.append(source);
-            }}
-            errors.append(item);
-          }}
+          result.textContent = "Publication blocked";
+          showIssues(report.errors, errors, disclosure, disclosure.querySelector("summary"), description, report.summary);
+          stamp.textContent = `Checked at ${{checked}} · Comparison awaits a valid Sheet.`;
         }} else {{
           live.classList.add("clear");
-          const summary = report.changed ? "The Sheet passed validation. Changes are pending."
-            : "The Sheet passed validation and matches the published data.";
-          result.textContent = `Checked at ${{checked}} · ${{summary}}`;
+          result.textContent = report.changed ? "Changes ready to publish" : "Published data is up to date";
+          description.textContent = report.changed ? "The live Sheet passed validation." : "The live Sheet matches the published release.";
+          stamp.textContent = `Checked at ${{checked}}`;
           if (report.changed) {{
             // The release diff renderer escapes each Sheet value before producing HTML.
             pending.querySelector("div").innerHTML = report.changes;
@@ -475,7 +441,8 @@ def build(report=None, password=None):
           }}
         }}
       }} catch {{
-        result.textContent = "Live validation is unavailable. Try again or open the last deployed validation.";
+        result.textContent = "Live check unavailable";
+        description.textContent = "Try again or review the last deployed validation below.";
       }} finally {{
         retry.disabled = false;
       }}
@@ -484,6 +451,7 @@ def build(report=None, password=None):
     retry.addEventListener("click", checkLiveSheet);
     checkLiveSheet();
 
+    loadPublishingAttempt();
     const nextCheck = document.querySelector("#next-sheet-check");
     if (nextCheck) {{
       const scheduled = Date.parse(nextCheck.dateTime);
