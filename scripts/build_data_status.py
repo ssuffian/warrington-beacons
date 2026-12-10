@@ -17,6 +17,10 @@ from sheet_checkpoint import checkpoint
 ROOT = Path(__file__).resolve().parents[1]
 APP_DATA = "server/api/v4/trails.json"
 PREVIOUS_APP_DATA = "server/api/v3/trails.json"
+STORE_LINKS = {
+    "ios": ("iOS", "https://apps.apple.com/us/app/id1532727572", "App Store"),
+    "android": ("Android", "https://play.google.com/store/apps/details?id=org.warringtontownship.talkingtrails", "Google Play"),
+}
 SHEET_CHECK_WORKFLOW = ROOT / ".github/workflows/check-trail-data.yml"
 GROUPS = {"landmarks": "Places", "trails": "Trails", "locations": "Locations"}
 LABELS = {
@@ -224,6 +228,33 @@ def render_validation(report, names):
     return f'<section class="validation blocked"><h2>{heading}</h2>{freshness}<ul>{issues}</ul></section>'
 
 
+def render_public_apps(manifest):
+    rows = []
+    for platform, (label, url, store) in STORE_LINKS.items():
+        current = manifest["currentBuilds"][platform]
+        builds = [current, *(build for build in manifest["history"] if build["platform"] == platform)]
+        public = next(
+            (build for build in builds if build["status"] == "production" and build["appId"] == current["appId"]),
+            None,
+        )
+        if public:
+            version = f'{escape(public["version"])} ({escape(public["build"])})'
+            data_api = escape(public["apiVersion"])
+        else:
+            version, data_api = "Unconfirmed", "—"
+        rows.append(
+            f'<tr><th scope="row">{label} <a href="{url}">{store}</a></th>'
+            f'<td>{version}</td><td>{data_api}</td></tr>'
+        )
+    return f"""<section class="public-apps" aria-labelledby="public-apps-title">
+      <h2 id="public-apps-title">Public app versions</h2>
+      <table>
+        <thead><tr><th scope="col">App</th><th scope="col">Version (build)</th><th scope="col">Data API</th></tr></thead>
+        <tbody>{"".join(rows)}</tbody>
+      </table>
+    </section>"""
+
+
 def build(report=None, password=None):
     # Read the release from the same checkout that supplies the Pages artifact.
     release, *history = check_output(
@@ -236,6 +267,8 @@ def build(report=None, password=None):
     updated = display_datetime(datetime.fromisoformat(timestamp))
     current = load_snapshot(commit)
     changes = render_changes(previous, current)
+    manifest = json.loads((ROOT / "server/api/app-builds.json").read_text(encoding="utf-8"))
+    public_apps = render_public_apps(manifest)
     validation = render_validation(report, record_names(current))
     checked = display_datetime(datetime.fromisoformat(report["checkedAt"])) if report else "Unavailable"
     next_check = render_next_check(datetime.now(timezone.utc))
@@ -299,6 +332,10 @@ def build(report=None, password=None):
     .timing dt {{ color: var(--muted); font-size: .78rem; }}
     .timing dd {{ margin: .12rem 0 0; font-size: .9rem; }}
     time span {{ display: block; font-variant-numeric: tabular-nums; }}
+    .public-apps {{ margin: 0 0 1.15rem; }}
+    .public-apps table {{ margin-top: .3rem; font-size: .9rem; }}
+    .public-apps a {{ display: block; color: var(--green); font-size: .78rem; font-weight: 400; }}
+    .public-apps th, .public-apps td {{ padding-top: .4rem; padding-bottom: .4rem; }}
     .published section {{ margin: .65rem 0 1rem; }}
     .published section > h3 {{ margin: 0 0 .25rem; color: var(--muted); font-size: .78rem; font-weight: 600; }}
     article + article {{ margin-top: .7rem; border-top: 1px solid var(--rule); padding-top: .6rem; }}
@@ -333,6 +370,7 @@ def build(report=None, password=None):
       <div><dt>Sheet checked</dt><dd>{checked}</dd></div>
       {schedule}
     </dl>
+    {public_apps}
     <section class="published"><h2>Latest published changes</h2>{changes}</section>
   </main>
   <script type="module">

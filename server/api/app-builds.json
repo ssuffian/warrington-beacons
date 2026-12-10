@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-10",
   "manifestVersion": 1,
   "currentBuilds": {
     "ios": {
@@ -28,7 +28,7 @@
       "version": "2026.11.11",
       "build": "17",
       "apiVersion": "v3",
-      "status": "readyForUpload",
+      "status": "production",
       "data": "https://trails.warringtoneac.org/api/v3/trails.json",
       "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml"
     },
@@ -38,7 +38,7 @@
       "version": "2.1.0",
       "build": "20261004.1",
       "apiVersion": "v3",
-      "status": "appStoreProcessing",
+      "status": "production",
       "data": "https://trails.warringtoneac.org/api/v3/trails.json",
       "kml": "https://trails.warringtoneac.org/api/v3/talking-trails.kml"
     },
