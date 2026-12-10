@@ -154,9 +154,9 @@ def render_changes(previous, current):
     return "".join(sections) or "<p>No changes to show.</p>"
 
 
-def display_datetime(value):
+def display_datetime(value, *, seconds=True):
     eastern = value.astimezone(ZoneInfo("America/New_York"))
-    clock = eastern.strftime("%I:%M:%S %p %Z").lstrip("0")
+    clock = eastern.strftime("%I:%M:%S %p %Z" if seconds else "%I:%M %p %Z").lstrip("0")
     return f'<time datetime="{eastern.isoformat()}">{eastern:%B} {eastern.day}, {eastern:%Y}<span>{clock}</span></time>'
 
 
@@ -171,7 +171,7 @@ def render_next_check(now):
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     elapsed = (now - midnight).total_seconds() / 60
     next_slot = next((slot for slot in slots if slot > elapsed), slots[0] + 1440)
-    return display_datetime(midnight + timedelta(minutes=next_slot)).replace(
+    return display_datetime(midnight + timedelta(minutes=next_slot), seconds=False).replace(
         "<time ", f'<time id="next-sheet-check" data-slots="{",".join(map(str, slots))}" ', 1
     )
 
@@ -217,7 +217,7 @@ def render_validation(report, names):
         )
         return (
             '<section class="validation"><h3>Publication blocked</h3>'
-            '<p>Some rows are missing valid beacon UUIDs.</p>'
+            '<p>The validator reported these UUID fields on the listed rows.</p>'
             f'<details><summary>Affected rows ({len(locations)})</summary><ul>{rows}</ul></details></section>'
         )
 
@@ -316,14 +316,22 @@ def build(report=None, password=None):
 <body>
   {prompt}
   <main id="status"{hidden}>
-    <header>{brand}<a href="https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit">Open master Sheet ↗</a></header>
-    <div class="hero"><h1>App data status</h1><p>{len(current["trails"])} published trails · {len(current["landmarks"])} places</p></div>
-    <div class="grid">
+    <header>{brand}<a class="sheet-link" id="sheet-link" href="https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit">Master Sheet ↗</a></header>
+    <div class="mast"><div class="mast-copy"><h1>Publishing dashboard</h1></div></div>
+    <div class="metrics" aria-label="Publishing overview">
+      <div><span>Live validation issues</span><strong id="issue-count">—</strong></div>
+      <div class="schedule"><span>Next scheduled check</span>{next_check or "Schedule unavailable"}</div>
+      <div><span>Last scheduled run</span><strong id="attempt-kpi">Unavailable</strong></div>
+      <div><span>Published data API</span><strong>{api_version}</strong></div>
+    </div>
+    <div class="workspace">
+      <nav aria-label="Dashboard views"><a href="#live-check">Live validation</a><a href="#attempt">Publishing run</a><a href="#release">Release details</a></nav>
+      <div class="views">
       <section id="live-check" class="panel validation" data-tabs="{live_tabs}">
-        <div class="card-head"><h2>Live Sheet vs. published data</h2>
-          <button id="check-again" type="button" hidden>Check again</button></div>
-        <div class="signal" role="status"><div><strong id="live-result">Live check unavailable</strong>
-          <p id="live-description">Enable JavaScript to compare the live Sheet with {api_version}.</p></div></div>
+        <div class="card-head"><h2>Live Sheet validation</h2><button id="check-again" type="button" hidden>Check again</button></div>
+        <div class="signal" role="status"><strong id="live-result">Live check unavailable</strong>
+          <p id="live-description">Enable JavaScript to compare the live Sheet with {api_version}.</p></div>
+        <a id="next-action" class="action" hidden></a>
         <details id="live-issues" hidden><summary></summary><ul class="issue-list" id="live-errors"></ul></details>
         <section class="published" id="pending-changes" hidden><h3>Pending changes</h3><div></div></section>
         <small id="check-time"></small>
@@ -332,17 +340,15 @@ def build(report=None, password=None):
         <p id="attempt-result">Attempt details unavailable.</p><div id="attempt-date" class="attempt-time"></div>
         <details id="attempt-issues" hidden><summary></summary><ul class="issue-list"></ul></details>
         <details><summary>Last deployed validation</summary><div class="attempt-time">{checked}</div>{validation}</details>
-        <div class="panel-footer"><a id="run-link" href="https://github.com/ssuffian/warrington-beacons/actions/workflows/check-trail-data.yml">View publishing runs ↗</a></div>
+        <a id="run-link" href="https://github.com/ssuffian/warrington-beacons/actions/workflows/check-trail-data.yml">View publishing runs ↗</a>
       </section>
-
-      <section class="panel schedule"><h2>Next scheduled publishing check</h2>{next_check or "Schedule unavailable"}</section>
-      <section class="panel release"><h2>Published data</h2>
-        <dl class="release-row"><div><dt>Latest API</dt><dd><a class="api" href="/api/{api_version}/trails.json">{api_version}</a></dd></div>
-          <div><dt>Published</dt><dd>{updated}</dd></div></dl>
-        {public_apps}
-      </section>
+    <section class="panel release" id="release"><div><h2>Published data</h2>
+      <dl class="release-row"><div><dt>Data API</dt><dd><a class="api" href="/api/{api_version}/trails.json">{api_version}</a></dd></div>
+      <div><dt>Published</dt><dd>{updated}</dd></div></dl></div>{public_apps}
+      <details class="history published"><summary>Latest published changes</summary>{changes}</details>
+    </section>
+      </div>
     </div>
-    <details class="panel history published"><summary>Latest published changes</summary>{changes}</details>
   </main>
   <script type="module">
     {issues_js}
@@ -387,6 +393,27 @@ def build(report=None, password=None):
         heading.focus();
       }}
     }}
+    const navigation = document.querySelector("nav[aria-label='Dashboard views']");
+    const views = Array.from(navigation.querySelectorAll("a"));
+    function selectView() {{
+      const selected = views.find(link => link.hash === location.hash) || views[0];
+      for (const link of views) {{
+        const active = link === selected;
+        document.querySelector(link.hash).hidden = !active;
+        if (active) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      }}
+    }}
+    navigation.addEventListener("click", event => {{
+      const link = event.target.closest("a");
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+      selectView();
+    }});
+    window.addEventListener("hashchange", selectView);
+    window.addEventListener("popstate", selectView);
+    selectView();
     const live = document.querySelector("#live-check");
     const result = document.querySelector("#live-result");
     const errors = document.querySelector("#live-errors");
@@ -398,6 +425,10 @@ def build(report=None, password=None):
     const stamp = document.querySelector("#check-time");
     async function checkLiveSheet() {{
       retry.disabled = true;
+      const count = document.querySelector("#issue-count");
+      const action = document.querySelector("#next-action");
+      count.textContent = "—";
+      action.hidden = true;
       pending.hidden = true;
       errors.replaceChildren();
       disclosure.hidden = true;
@@ -424,11 +455,23 @@ def build(report=None, password=None):
         }});
         if (report.unavailable) throw new Error("Live check unavailable");
         const checked = new Date().toLocaleTimeString([], {{ hour: "numeric", minute: "2-digit" }});
+        count.textContent = String(report.errors.length);
         if (report.errors.length) {{
           live.classList.add("blocked");
           result.textContent = "Publication blocked";
           showIssues(report.errors, errors, disclosure, disclosure.querySelector("summary"), description, report.summary);
-          stamp.textContent = `Checked at ${{checked}} · Comparison awaits a valid Sheet.`;
+          if (report.summary?.includes("The Sheet stores them on Beacons.")) {{
+            description.textContent = "UUIDs are on Beacons. The v4 validator reads Locations, so a release maintainer needs to update it.";
+            action.href = "https://github.com/ssuffian/warrington-beacons/actions/workflows/check-trail-data.yml";
+            action.textContent = "Open publishing workflow ↗";
+          }} else {{
+            const sheetIssue = report.errors.find(error => /^(Beacons|Locations|Trails|Stop Content) rows? /.test(error.source));
+            action.href = sheetIssue ? sheetRow(sheetIssue.source) : document.querySelector("#run-link").href;
+            action.textContent = sheetIssue ? "Open affected Sheet row ↗" : "Inspect publishing workflow ↗";
+            if (sheetIssue) description.textContent = sheetIssue.source + " · " + sheetIssue.message;
+          }}
+          action.hidden = false;
+          stamp.textContent = `Checked at ${{checked}}`;
         }} else {{
           live.classList.add("clear");
           result.textContent = report.changed ? "Changes ready to publish" : "Published data is up to date";
@@ -442,7 +485,7 @@ def build(report=None, password=None):
         }}
       }} catch {{
         result.textContent = "Live check unavailable";
-        description.textContent = "Try again or review the last deployed validation below.";
+        description.textContent = "Try again or open Publishing run to review the last deployed validation.";
       }} finally {{
         retry.disabled = false;
       }}
@@ -470,7 +513,7 @@ def build(report=None, password=None):
         }});
         const time = document.createElement("span");
         time.textContent = next.toLocaleTimeString("en-US", {{
-          timeZone: zone, hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short"
+          timeZone: zone, hour: "numeric", minute: "2-digit", timeZoneName: "short"
         }});
         nextCheck.replaceChildren(date, time);
       }}

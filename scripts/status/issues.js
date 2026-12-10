@@ -1,3 +1,13 @@
+const sheetTabs = {"Beacons": "18360526", "Locations": "953824124", "Trails": "88076197", "Stop Content": "1173233211"};
+
+function sheetRow(source) {
+  const match = /^(Beacons|Locations|Trails|Stop Content) rows? (\d+)\b/.exec(source);
+  if (!match) return null;
+  const url = new URL(document.querySelector("#sheet-link").href);
+  url.hash = "gid=" + sheetTabs[match[1]] + "&range=A" + match[2];
+  return url.href;
+}
+
 function showIssues(errors, list, disclosure, summary, description, context = '') {
   const groups = new Map();
   for (const error of errors) {
@@ -9,14 +19,16 @@ function showIssues(errors, list, disclosure, summary, description, context = ''
   const count = errors.length;
   summary.textContent = count + (count === 1 ? " validation issue" : " validation issues");
   if (uuidOnly) {
-    description.textContent = context || "Some rows are missing valid beacon UUIDs.";
+    description.textContent = context || "The validator flagged UUID fields on the listed rows.";
     summary.textContent += " across " + groups.size + (groups.size === 1 ? " source" : " sources");
   } else {
     description.textContent = errors[0].message;
   }
   for (const [source, messages] of groups) {
     const item = document.createElement("li");
-    const label = document.createElement("strong");
+    const row = sheetRow(source);
+    const label = document.createElement(row ? "a" : "strong");
+    if (row) label.href = row;
     label.textContent = source || "App data";
     const detail = document.createElement("div");
     detail.textContent = messages.map(message => message.replace(/^Invalid iBeaconUUID$/, "Invalid iBeacon UUID")
@@ -43,6 +55,9 @@ async function loadPublishingAttempt() {
     const panel = document.querySelector("#attempt");
     const result = panel.querySelector("#attempt-result");
     result.textContent = outcomes[attempt.outcome];
+    const metric = document.querySelector("#attempt-kpi");
+    metric.textContent = {blocked: "Blocked", published: "Published", noChanges: "No changes", failed: "Failed", inProgress: "Running"}[attempt.outcome];
+    metric.dataset.outcome = attempt.outcome;
     panel.dataset.outcome = attempt.outcome;
     const date = new Date(attempt.checkedAt || attempt.startedAt);
     if (!Number.isNaN(date.valueOf())) {
