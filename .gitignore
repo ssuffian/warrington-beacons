@@ -9,7 +9,9 @@ android/PlayStoreAssets/*
 !android/PlayStoreAssets/README.md
 __pycache__/
 android/.kotlin/
-server/data-status/
+server/status/checkpoint.json
+server/status/index.html
+server/status/validator.zip
 
 # Local signed App Store exports (reproducible; do not commit)
 ios/AppStoreAssets/Build/*.ipa

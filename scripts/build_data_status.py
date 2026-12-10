@@ -11,7 +11,7 @@ import re
 from subprocess import check_output
 from zoneinfo import ZoneInfo
 
-from fetch_master_sheet import SHEET_ID
+from fetch_master_sheet import SHEET_ID, tab_urls
 from sheet_checkpoint import checkpoint
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -200,16 +200,10 @@ def render_validation(report, names):
     if report is None:
         return '<section class="validation"><h2>Sheet check unavailable</h2></section>'
 
-    freshness = ""
-    if tabs := report.get("sheetTabs"):
-        freshness = (
-            f'<p id="sheet-freshness" role="status" data-tabs="{escape(json.dumps(tabs))}">'
-            'These results are from the last Sheet check.</p>'
-        )
     if report["status"] == "PASSED":
         headings = {True: "App data is up to date", False: "Sheet changes are ready to publish"}
         heading = headings.get(report.get("matchesPublished"), "Sheet passed validation")
-        return f'<section class="validation clear"><h2>{heading}</h2>{freshness}</section>'
+        return f'<section class="validation clear"><h2>{heading}</h2></section>'
 
     problems = {}
     for item in report["problems"]:
@@ -225,7 +219,7 @@ def render_validation(report, names):
     )
     unavailable = all(item["stage"] in ("Input/runtime", "Generator") for item in report["problems"])
     heading = "Sheet check unavailable" if unavailable else "Update blocked"
-    return f'<section class="validation blocked"><h2>{heading}</h2>{freshness}<ul>{issues}</ul></section>'
+    return f'<section class="validation blocked"><h2>{heading}</h2><ul>{issues}</ul></section>'
 
 
 def render_public_apps(manifest):
@@ -269,10 +263,12 @@ def build(report=None, password=None):
     changes = render_changes(previous, current)
     manifest = json.loads((ROOT / "server/api/app-builds.json").read_text(encoding="utf-8"))
     public_apps = render_public_apps(manifest)
+    live_tabs = escape(json.dumps(tab_urls(SHEET_ID)))
+    api_version = Path(APP_DATA).parent.name
     validation = render_validation(report, record_names(current))
     checked = display_datetime(datetime.fromisoformat(report["checkedAt"])) if report else "Unavailable"
     next_check = render_next_check(datetime.now(timezone.utc))
-    schedule = f'<div><dt>Next release check</dt><dd>{next_check}</dd></div>' if next_check else ""
+    schedule = f'<div><dt>Next scheduled publishing check</dt><dd>{next_check}</dd></div>' if next_check else ""
     prompt, hidden = "", ""
     if password:
         hidden = " hidden"
@@ -320,8 +316,6 @@ def build(report=None, password=None):
     .validation {{ padding: .85rem 1rem; border-left: 3px solid var(--rule); }}
     .validation.blocked {{ background: #f8f0e4; border-color: #a66934; }}
     .validation.clear {{ background: #edf2ea; border-color: var(--green); }}
-    #sheet-freshness {{ margin: .15rem 0 0; color: var(--muted); font-size: .85rem; }}
-    #sheet-freshness[data-stale] {{ font-weight: 650; color: #794321; }}
     .validation ul {{ margin: .65rem 0 0; padding: 0; list-style: none; }}
     .validation li {{ overflow-wrap: anywhere; }}
     .validation li + li {{ margin-top: .55rem; }}
@@ -364,13 +358,24 @@ def build(report=None, password=None):
       <a href="https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit">Open master Sheet</a>
     </header>
     <h1>App data status</h1>
-    {validation}
+    <section id="live-check" class="validation" data-tabs="{live_tabs}">
+      <h2>Live Sheet validation ({api_version})</h2>
+      <p id="live-result" role="status">Enable JavaScript to check the live Sheet.</p>
+      <button id="check-again" type="button" hidden>Check again</button>
+      <ul id="live-errors"></ul>
+    </section>
+    <section class="published" id="pending-changes" hidden>
+      <h2>Pending changes</h2>
+      <div></div>
+    </section>
     <dl class="timing">
-      <div><dt>Last data update</dt><dd>{updated}</dd></div>
-      <div><dt>Sheet checked</dt><dd>{checked}</dd></div>
+      <div><dt>Last published data · {api_version}</dt><dd>{updated}</dd></div>
+      <div><dt>Last deployed Sheet check</dt><dd>{checked}</dd></div>
       {schedule}
     </dl>
+    <details><summary>Last deployed validation</summary>{validation}</details>
     {public_apps}
+    <p><a href="https://github.com/ssuffian/warrington-beacons/actions/workflows/check-trail-data.yml">Scheduled publishing runs</a></p>
     <section class="published"><h2>Latest published changes</h2>{changes}</section>
   </main>
   <script type="module">
@@ -415,6 +420,70 @@ def build(report=None, password=None):
         heading.focus();
       }}
     }}
+    const live = document.querySelector("#live-check");
+    const result = document.querySelector("#live-result");
+    const errors = document.querySelector("#live-errors");
+    const retry = document.querySelector("#check-again");
+    const pending = document.querySelector("#pending-changes");
+
+    async function checkLiveSheet() {{
+      retry.disabled = true;
+      pending.hidden = true;
+      errors.replaceChildren();
+      live.classList.remove("clear", "blocked");
+      result.textContent = "Checking the live Sheet…";
+      try {{
+        const worker = new Worker("./check-worker.js");
+        const report = await new Promise((resolve, reject) => {{
+          const timeout = setTimeout(() => {{
+            worker.terminate();
+            reject(new Error("Live check timed out"));
+          }}, 60000);
+          const finish = callback => value => {{
+            clearTimeout(timeout);
+            worker.terminate();
+            callback(value);
+          }};
+          worker.onmessage = finish(event => resolve(event.data));
+          worker.onerror = finish(reject);
+          worker.postMessage(JSON.parse(live.dataset.tabs));
+        }});
+        if (report.unavailable) throw new Error("Live check unavailable");
+        const checked = new Date().toLocaleTimeString([], {{ hour: "numeric", minute: "2-digit" }});
+        if (report.errors.length) {{
+          live.classList.add("blocked");
+          result.textContent = `Checked at ${{checked}} · ${{report.errors.length}} issue(s) block publication.`;
+          for (const error of report.errors) {{
+            const item = document.createElement("li");
+            item.textContent = error.message;
+            if (error.source) {{
+              const source = document.createElement("small");
+              source.textContent = error.source;
+              item.append(source);
+            }}
+            errors.append(item);
+          }}
+        }} else {{
+          live.classList.add("clear");
+          const summary = report.changed ? "The Sheet passed validation. Changes are pending."
+            : "The Sheet passed validation and matches the published data.";
+          result.textContent = `Checked at ${{checked}} · ${{summary}}`;
+          if (report.changed) {{
+            // The release diff renderer escapes each Sheet value before producing HTML.
+            pending.querySelector("div").innerHTML = report.changes;
+            pending.hidden = false;
+          }}
+        }}
+      }} catch {{
+        result.textContent = "Live validation is unavailable. Try again or open the last deployed validation.";
+      }} finally {{
+        retry.disabled = false;
+      }}
+    }}
+    retry.hidden = false;
+    retry.addEventListener("click", checkLiveSheet);
+    checkLiveSheet();
+
     const nextCheck = document.querySelector("#next-sheet-check");
     if (nextCheck) {{
       const scheduled = Date.parse(nextCheck.dateTime);
@@ -436,27 +505,6 @@ def build(report=None, password=None):
           timeZone: zone, hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short"
         }});
         nextCheck.replaceChildren(date, time);
-      }}
-    }}
-    const freshness = document.querySelector("#sheet-freshness");
-    if (freshness) {{
-      freshness.textContent = "Checking for newer Sheet edits…";
-      try {{
-        const tabs = Object.entries(JSON.parse(freshness.dataset.tabs));
-        const checks = await Promise.all(tabs.map(async ([url, expected]) => {{
-          const response = await fetch(url, {{
-            cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(10000)
-          }});
-          if (!response.ok) throw new Error("Sheet export unavailable");
-          return await sha256Hex(await response.arrayBuffer()) === expected;
-        }}));
-        const current = checks.every(Boolean);
-        freshness.textContent = current
-          ? "Validation reflects the current Sheet."
-          : "The Sheet has newer edits. The last check may be out of date.";
-        freshness.toggleAttribute("data-stale", !current);
-      }} catch {{
-        freshness.textContent = "Could not check for newer Sheet edits.";
       }}
     }}
   </script>

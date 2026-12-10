@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 from fetch_master_sheet import tab_hashes
 
 
-CHECKPOINT_URL = "https://trails.warringtoneac.org/data-status/checkpoint.json"
+CHECKPOINT_URL = "https://trails.warringtoneac.org/status/checkpoint.json"
 VALIDATION_STAGES = {"Sheet/KML", "JSON schema/relationships"}
 
 
