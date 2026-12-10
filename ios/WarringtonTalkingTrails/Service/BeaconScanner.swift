@@ -49,11 +49,8 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
     @Published var beacons: [RangedBeacon] = []   // publish for the debug view
     @Published var locationPermissionDenied = false
 
-    // Scan regions are server-driven: each park file's site section declares the
-    // UUIDs its beacons advertise, and LandmarkService forwards them here via
-    // updateBeaconRegions as the files load. CoreLocation only understands
-    // iBeacon frames, so only each site's iBeaconUUID feeds these constraints
-    // (Android ranges the per-site altBeaconUUID too).
+    // CoreLocation ranges the iBeacon frames configured in the trail data.
+    typealias Region = (uuid: String, major: CLBeaconMajorValue, minor: CLBeaconMinorValue?)
     private var constraints: [CLBeaconIdentityConstraint] = []
 
     // Ranging reports arrive per constraint, so detections are accumulated per
@@ -67,7 +64,7 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
     private var scanning = false
 
     private static func key(for constraint: CLBeaconIdentityConstraint) -> String {
-        "\(constraint.uuid.uuidString)-\(constraint.major.map(String.init) ?? "any")"
+        "\(constraint.uuid.uuidString)-\(constraint.major.map(String.init) ?? "any")-\(constraint.minor.map(String.init) ?? "any")"
     }
 
     private var lastNearbyBeaconId: Int?
@@ -100,12 +97,15 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
     // Replaces the ranged regions with the server-provided set. May be called
     // from any thread (park data decodes on a URLSession queue); the swap is
     // applied on the main thread like every other locationManager touch.
-    func updateBeaconRegions(_ regions: [(uuid: String, major: CLBeaconMajorValue)]) {
+    func updateBeaconRegions(_ regions: [Region]) {
         DispatchQueue.main.async {
             let newConstraints = Array(Set(regions.compactMap { region -> CLBeaconIdentityConstraint? in
                 guard let uuid = UUID(uuidString: region.uuid) else {
                     print("BeaconScanner: ignoring unparseable uuid \(region.uuid)")
                     return nil
+                }
+                if let minor = region.minor {
+                    return CLBeaconIdentityConstraint(uuid: uuid, major: region.major, minor: minor)
                 }
                 return CLBeaconIdentityConstraint(uuid: uuid, major: region.major)
             }))

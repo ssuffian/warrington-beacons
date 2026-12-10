@@ -99,14 +99,22 @@ class TrailRepository @Inject constructor(
     }
 
     fun getBeaconRegions(): List<BeaconRegion> {
-        val majorsByLocation = getLandmarks().filter { it.beaconMinor != null }.groupBy { it.location }
-        // Hardware can broadcast both iBeacon and AltBeacon with different UUIDs.
-        return getLocations().flatMap { location ->
-            val majors = majorsByLocation[location.id].orEmpty().mapNotNull { it.beaconMajor }
-            majors.ifEmpty { listOfNotNull(location.beaconMajorCode) }.distinct().flatMap { major ->
-                listOf(BeaconRegion(location.iBeaconUUID, major), BeaconRegion(location.altBeaconUUID, major))
+        val beacons = getLandmarks().filter { it.beaconMinor != null }
+        val beaconRegions = beacons.flatMap { beacon ->
+            val major = beacon.beaconMajor ?: return@flatMap emptyList()
+            listOfNotNull(beacon.iBeaconUUID, beacon.altBeaconUUID).map { uuid ->
+                BeaconRegion(uuid, major, beacon.beaconMinor)
             }
-        }.distinct()
+        }
+        val legacyBeacons = beacons.filter { it.iBeaconUUID == null && it.altBeaconUUID == null }
+        val legacyRegions = getLocations().flatMap { location ->
+            val uuids = listOfNotNull(location.iBeaconUUID, location.altBeaconUUID)
+            val majors = legacyBeacons.filter { it.location == location.id }.mapNotNull { it.beaconMajor }
+            majors.ifEmpty { listOfNotNull(location.beaconMajorCode) }.flatMap { major ->
+                uuids.map { uuid -> BeaconRegion(uuid, major) }
+            }
+        }
+        return (beaconRegions + legacyRegions).distinct()
     }
 
     private companion object {

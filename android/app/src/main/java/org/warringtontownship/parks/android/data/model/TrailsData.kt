@@ -11,11 +11,8 @@ data class Location(
     val name: String,
     val address: String,
     val beaconMajorCode: Int? = null,
-    // UUIDs carried by this location's beacons' iBeacon and AltBeacon frames
-    // (the hardware dual-advertises both). They may match (US-202) or differ
-    // (Lions Pride AltBeacon frames use 00112233-…).
-    val iBeaconUUID: String,
-    val altBeaconUUID: String,
+    val iBeaconUUID: String? = null,
+    val altBeaconUUID: String? = null,
 )
 
 data class Coordinates(
@@ -30,6 +27,8 @@ data class Landmark(
     // one is still shown and can be a tour stop, but no beacon ever matches it.
     val beaconMinor: Int? = null,
     val beaconMajor: Int? = null,
+    val iBeaconUUID: String? = null,
+    val altBeaconUUID: String? = null,
     val location: String,
     val imagePath: String,
     val coordinates: Coordinates,

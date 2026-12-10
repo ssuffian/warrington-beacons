@@ -65,24 +65,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-  release:
-    if: github.event_name == 'schedule' && needs.validate.outputs.checked == 'true'
-    needs: validate
-    permissions:
-      actions: write
-      contents: write
-      pull-requests: write
-    uses: ./.github/workflows/prepare-data-release.yml
-    with:
-      api_version: v4
-      publish: true
-
   refresh-status:
     if: >-
       !cancelled() &&
-      (needs.validate.outputs.checked == 'true' || needs.validate.result == 'failure') &&
-      needs.release.outputs.published != 'true'
-    needs: [validate, release]
+      (needs.validate.outputs.checked == 'true' || needs.validate.result == 'failure')
+    needs: validate
     runs-on: ubuntu-latest
     permissions:
       actions: write

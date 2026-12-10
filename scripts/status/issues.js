@@ -44,6 +44,7 @@ async function loadPublishingAttempt() {
     blocked: "Publication blocked",
     published: "Changes published",
     noChanges: "No changes to publish",
+    passed: "Validation passed",
     failed: "Publishing run failed",
     inProgress: "Publishing run in progress"
   };
@@ -56,7 +57,7 @@ async function loadPublishingAttempt() {
     const result = panel.querySelector("#attempt-result");
     result.textContent = outcomes[attempt.outcome];
     const metric = document.querySelector("#attempt-kpi");
-    metric.textContent = {blocked: "Blocked", published: "Published", noChanges: "No changes", failed: "Failed", inProgress: "Running"}[attempt.outcome];
+    metric.textContent = {blocked: "Blocked", published: "Published", noChanges: "No changes", passed: "Passed", failed: "Failed", inProgress: "Running"}[attempt.outcome];
     metric.dataset.outcome = attempt.outcome;
     panel.dataset.outcome = attempt.outcome;
     const date = new Date(attempt.checkedAt || attempt.startedAt);
@@ -69,7 +70,7 @@ async function loadPublishingAttempt() {
     if (attempt.runUrl && new URL(attempt.runUrl).origin === "https://github.com") {
       const link = panel.querySelector("#run-link");
       link.href = attempt.runUrl;
-      link.textContent = "View publishing run ↗";
+      link.textContent = "View scheduled check ↗";
     }
     if (attempt.problems?.length) {
       const issues = panel.querySelector("#attempt-issues");

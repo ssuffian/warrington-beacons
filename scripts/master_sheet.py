@@ -54,7 +54,8 @@ def read_xlsx(path, allow_cached_formulas=False):
 def tables(path):
     aliases = {
         'Beacons': {'Minor': 'id', 'Major': 'beaconMajor', 'Source Minor': 'sourceId', 'Source Major': 'sourceMajor', 'App Inclusion': 'appStatus',
-                    'Trail ID': 'trailId', 'Stop Order': 'stopOrder'},
+                    'Trail ID': 'trailId', 'Stop Order': 'stopOrder',
+                    'iBeacon UUID': 'iBeaconUUID', 'AltBeacon UUID': 'altBeaconUUID'},
         'Locations': {'Major': 'beaconMajorCode', 'API Major (fallback)': 'beaconMajorCode',
                       'iBeacon UUID': 'iBeaconUUID', 'AltBeacon UUID': 'altBeaconUUID'},
         'Trails': {'Trail ID': 'id', 'Start recordKey': 'startRecordKey', 'End recordKey': 'endRecordKey'},
@@ -108,7 +109,7 @@ def read_kml(path, api_version='v1'):
             elif len(coordinates) != 1: errors.append((key, 'Point must have exactly one coordinate'))
             else: points[key] = {'coordinate': coordinates[0], 'trailId': meta.get('trailId', '').strip(), 'stopOrder': meta.get('stopOrder', '').strip()}
             continue
-        string_ids = api_version in ('v2', 'v3', 'v4')
+        string_ids = api_version in ('v2', 'v3', 'v4', 'v5')
         group = (meta.get('trailId', '') if string_ids else meta.get('trailGroupId', '')).strip()
         if string_ids: group = canonical_trail_id(group)
         if not group: continue
@@ -219,25 +220,31 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
     if errors: return {}, errors
     points, routes, kml_errors = read_kml(kml_path, api_version)
     for where, issue in kml_errors: fail(where, issue)
+    per_beacon_uuid = api_version == 'v5'
+    uuid_fields = ('iBeaconUUID', 'altBeaconUUID')
+    published_by_location = {loc['id']: loc for loc in published_locations}
     locations = []
     seen_locations = set()
     for r in t['Locations']:
         where = 'Location '+r.get('id', '')
         if r.get('reviewStatus') != 'Approved': fail(where, 'Location needs approval')
-        loc = {k: r.get(k, '') for k in ('id', 'name', 'address', 'iBeaconUUID', 'altBeaconUUID')}
+        loc = {k: r.get(k, '') for k in ('id', 'name', 'address')}
         for k in ('id', 'name', 'address'):
             if not loc[k]: fail(where, 'Missing '+k)
-        for k in ('iBeaconUUID', 'altBeaconUUID'):
-            try: uuid.UUID(loc[k])
-            except ValueError: fail(where, 'Invalid '+k)
+        if not per_beacon_uuid:
+            for field in uuid_fields:
+                value = r.get(field, published_by_location.get(loc['id'], {}).get(field, ''))
+                try: uuid.UUID(value)
+                except ValueError: fail(where, 'Invalid '+field)
+                loc[field] = value
         if loc['id'] in seen_locations:
             fail(where, f'Locations contains more than one row for {loc["name"]} ({loc["id"]}).')
         seen_locations.add(loc['id'])
         locations.append(loc)
     location_ids = [r['id'] for r in locations]
-    string_ids = api_version in ('v2', 'v3', 'v4')
-    place_ids = api_version in ('v3', 'v4')
-    per_beacon_major = api_version == 'v4'
+    string_ids = api_version in ('v2', 'v3', 'v4', 'v5')
+    place_ids = api_version in ('v3', 'v4', 'v5')
+    per_beacon_major = api_version in ('v4', 'v5')
     def trail_key(value): return canonical_trail_id(value) if string_ids else str(value or '').strip()
     trail_rows = {}
     for r in t['Trails']:
@@ -296,6 +303,21 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
                     if major != first_major:
                         fail(where, f'{api_version} requires one Major per location. '
                              f'{lm["location"]} has Major {first_major} on {first_key} and {major} on {where}.')
+        if per_beacon_uuid:
+            identities = {field: str(r.get(field, '')).strip() for field in uuid_fields}
+            identities = {field: value for field, value in identities.items() if value}
+            if minor is None and identities:
+                fail(where, 'Leave UUIDs blank for a place without a Minor')
+            if minor is not None and not identities:
+                fail(where, 'Enter an iBeacon UUID or AltBeacon UUID')
+            for field, value in identities.items():
+                try:
+                    parsed = str(uuid.UUID(value))
+                    if parsed != value.lower():
+                        raise ValueError
+                    lm[field] = parsed
+                except ValueError:
+                    fail(where, 'Invalid '+field)
         try: lm['imagePath'] = normalize_image_path(lm['imagePath'])
         except ValueError as exc: fail(where, str(exc))
         asset = (ROOT/'server'/lm['imagePath']).resolve()
@@ -379,7 +401,7 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__); parser.add_argument('workbook', type=Path)
-    parser.add_argument('--api-version', choices=('v1', 'v2', 'v3', 'v4'), default='v1')
+    parser.add_argument('--api-version', choices=('v1', 'v2', 'v3', 'v4', 'v5'), default='v1')
     parser.add_argument('--kml', type=Path, default=ROOT/'server/talking-trails.kml'); parser.add_argument('--output-dir', type=Path, required=True); args = parser.parse_args()
     out = args.output_dir.resolve()
     if out == ROOT or out.is_relative_to(ROOT/'server'): parser.error('Use a separate review output directory, never server/')

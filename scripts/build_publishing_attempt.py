@@ -38,8 +38,10 @@ def attempt_outcome(report, validate_job, release_job, published, workflow_compl
         return "blocked"
     if problems or validate_job["conclusion"] == "failure":
         return "failed"
-    if not release_job or release_job["status"] != "completed":
-        return "failed" if workflow_complete else "inProgress"
+    if not workflow_complete and (not release_job or release_job["status"] != "completed"):
+        return "inProgress"
+    if not release_job:
+        return "passed" if report.get("status") == "PASSED" else "failed"
     if release_job["conclusion"] == "success":
         return "published" if published else "noChanges"
     return "failed"

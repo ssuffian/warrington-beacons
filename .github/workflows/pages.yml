@@ -32,6 +32,7 @@ jobs:
           python3 scripts/validate_api_contract.py server/api/v2/schema.json server/api/v2/trails.json
           python3 scripts/validate_api_contract.py server/api/v3/schema.json server/api/v3/trails.json
           python3 scripts/validate_api_contract.py server/api/v4/schema.json server/api/v4/trails.json
+          python3 scripts/validate_api_contract.py server/api/v5/schema.json server/api/v5/trails.json
           python3 scripts/validate_app_builds.py
       - name: Build image library
         run: |
@@ -40,7 +41,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: python3 scripts/check_trail_data.py --output-dir "$RUNNER_TEMP/data-status-check"
-      - name: Read last scheduled publishing attempt
+      - name: Read last scheduled Sheet check
         continue-on-error: true
         timeout-minutes: 2
         env:
