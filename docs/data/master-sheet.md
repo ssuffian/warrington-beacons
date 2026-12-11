@@ -39,19 +39,20 @@ matching uses UUID, major and minor; the apps do not use hardware MAC addresses.
 Both v5 mobile builds download the same atomic data snapshot at
 [`/api/v5/trails.json`](https://trails.warringtoneac.org/api/v5/trails.json).
 
-The [scheduled data check](daily-data-check.md) validates changes to the Sheet.
-Start **Prepare trail data release** from `main` and select **v5** to generate
-a release pull request. Review and merge the pull request to publish the new
-snapshot. Failed validation preserves the last successful app data.
+**Publish trail data** runs every 15 minutes. When the live Sheet passes
+validation and differs from the published data, it commits the new snapshot to
+`main` and deploys it. Each publish is a commit, so earlier data can be
+restored with `git revert`. Failed validation preserves the last successful
+app data.
 
-Share [App data status](https://trails.warringtoneac.org/status/) with
-Sheet editors. Opening the page downloads the current public Sheet tabs and
-runs the release validator in the browser. **Check again** rereads those tabs.
-After a successful check, pending changes compare that candidate with the
-published app data. The page shows the latest published API and date, the
-public Android and iOS versions and their API pins, and the next scheduled
-Sheet check in Eastern time. **Last deployed validation** shows the report
-bundled with the Pages deployment if a live check is temporarily unavailable.
+Share the [publishing dashboard](https://trails.warringtoneac.org/status/) with
+Sheet editors. **Check again** validates the current Sheet and compares the
+candidate with the published API. Resolve row-level findings in the Sheet.
+Validated changes publish automatically within about 15 minutes. If the
+change exceeds the published API contract, contact the developer for an app
+update and a new schema version. **Publishing history** shows the last run
+and its report. **Release details** shows the published API, date, and the
+public Android and iOS API pins.
 
 Editors can also use [in-Sheet Beacons checks](../../scripts/apps-script/README.md)
 for immediate reminders while editing hardware fields.

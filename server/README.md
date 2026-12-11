@@ -18,7 +18,7 @@ when the JSON or KML contract has a breaking change.
 Each published version has a machine-readable JSON Schema at
 `/api/vN/schema.json`. For v1, see `/api/v1/schema.json`. The release workflow
 validates both the versioned response and its legacy alias against that schema
-before opening a pull request.
+before committing it.
 
 Changing values, wording, coordinates, images, beacon assignments, or adding and
 removing records does not require a version bump when the resulting document
@@ -55,8 +55,8 @@ builds.
 
 The legacy `/warrington-trails.json` and complete `/api/v1/` snapshot remain
 available for existing app builds. The unversioned `/talking-trails.kml` is the
-editable source for current releases. Spreadsheet edits alone update no JSON
-endpoint. A failed validation cannot create a release pull request.
+editable source for current releases. Sheet edits reach the JSON endpoint only
+through **Publish trail data**, and a failed validation publishes nothing.
 
 ## Image library
 
@@ -108,16 +108,14 @@ tour membership and stop order. Use the workbook for text, hardware status,
 app inclusion, beacon configuration and directional wording.
 
 `scripts/master_sheet.py` validates the workbook and KML together and generates
-the atomic `warrington-trails.json` consumed by both apps.
-**Prepare trail data release** does the same from the public Sheet tabs. It
-publishes a validated snapshot after a scheduled check passes and
-records the change in a pull request. Manual runs open a review pull request
-by default.
+the atomic versioned trail data consumed by both apps.
+**Publish trail data** validates the public Sheet tabs every 15 minutes and
+commits any passing change to `main`, then deploys it.
 
 Update the served copy here for future deployments. `data/imports/talking-trails-google-earth.kml`
 is the original import snapshot, not the active served source. Neither copying
 the file nor changing app source publishes a deployment or updates installed
-apps; a data-release pull request and new app builds are required.
+apps; a data publish and new app builds are required.
 
 - `warrington-trails.json` — combined file used by the Android app (one UUID,
   per-location major codes, all landmarks and trails)

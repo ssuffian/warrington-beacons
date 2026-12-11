@@ -4,7 +4,7 @@ import json
 import xml.etree.ElementTree as ET
 
 from build_data_status import APP_DATA, render_changes
-from master_sheet import ROOT, tables, validate
+from master_sheet import APP_UPDATE_REQUIRED, ROOT, requires_app_update, tables, validate
 
 VERSION = (ROOT / APP_DATA).parent.name
 
@@ -27,31 +27,22 @@ class LiveCheck:
         errors = [{"message": error["issue"],
                    "source": locate(self.rows, error["record"]) or error["record"]}
                   for error in self.errors]
+        app_update = any(requires_app_update(error["message"]) for error in errors)
         if not errors:
-            from validate_api_contract import validate_document
+            from validate_api_contract import candidate_issues
             schema = json.loads((self.api / "schema.json").read_text())
-            errors = [{"message": issue, "source": ""}
-                      for issue in validate_document(schema, self.candidate)]
+            violations = candidate_issues(schema, self.candidate)
+            app_update = any(incompatible for _, incompatible in violations)
+            errors = [{"message": issue, "source": ""} for issue, _ in violations]
         data_changed = not errors and self.candidate != self.published
         map_changed = not errors and self.kml.read_bytes() != (self.api / "talking-trails.kml").read_bytes()
         changes = render_changes(self.published, self.candidate) if data_changed else ""
         if map_changed:
             changes = "<p>The KML map file has unpublished changes.</p>" + changes
-        moved_uuids = VERSION == "v4" and errors and all(
-            error["source"].startswith("Locations row")
-            and error["message"] in ("Invalid iBeaconUUID", "Invalid altBeaconUUID")
-            for error in errors
-        ) and any(
-            {"iBeacon UUID", "AltBeacon UUID", "iBeaconUUID", "altBeaconUUID"}.intersection(row)
-            for row in self.rows.get("Beacons", [])
-        ) and not any(
-            {"iBeaconUUID", "altBeaconUUID"}.intersection(row)
-            for row in self.rows.get("Locations", [])
-        )
         return json.dumps({
             "errors": errors,
-            "summary": ("v4 expects UUIDs on Locations. The Sheet stores them on Beacons."
-                        if moved_uuids else ""),
+            "appUpdateRequired": app_update,
+            "summary": APP_UPDATE_REQUIRED if app_update else "",
             "changed": data_changed or map_changed,
             "changes": changes,
         })

@@ -39,47 +39,80 @@ function showIssues(errors, list, disclosure, summary, description, context = ''
   disclosure.hidden = false;
 }
 
-async function loadPublishingAttempt() {
-  const outcomes = {
-    blocked: "Publication blocked",
-    published: "Changes published",
-    noChanges: "No changes to publish",
-    passed: "Validation passed",
-    failed: "Publishing run failed",
-    inProgress: "Publishing run in progress"
-  };
+const PUBLISHING_WORKFLOW = "https://github.com/ssuffian/warrington-beacons/actions/workflows/publish-trail-data.yml";
+const PUBLISHING_RUNS = "https://api.github.com/repos/ssuffian/warrington-beacons/actions/workflows/publish-trail-data.yml/runs?branch=main&per_page=1";
+
+async function jsonOrEmpty(url) {
   try {
-    const response = await fetch("./publishing-attempt.json", {cache: "no-store"});
-    if (!response.ok) return;
-    const attempt = await response.json();
-    if (!Object.hasOwn(outcomes, attempt.outcome)) return;
-    const panel = document.querySelector("#attempt");
-    const result = panel.querySelector("#attempt-result");
-    result.textContent = outcomes[attempt.outcome];
-    const metric = document.querySelector("#attempt-kpi");
-    metric.textContent = {blocked: "Blocked", published: "Published", noChanges: "No changes", passed: "Passed", failed: "Failed", inProgress: "Running"}[attempt.outcome];
-    metric.dataset.outcome = attempt.outcome;
-    panel.dataset.outcome = attempt.outcome;
-    const date = new Date(attempt.checkedAt || attempt.startedAt);
-    if (!Number.isNaN(date.valueOf())) {
-      const time = document.createElement("time");
-      time.dateTime = date.toISOString();
-      time.textContent = date.toLocaleString("en-US", {timeZone:"America/New_York", month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit", timeZoneName:"short"});
-      panel.querySelector("#attempt-date").append(time);
-    }
-    if (attempt.runUrl && new URL(attempt.runUrl).origin === "https://github.com") {
-      const link = panel.querySelector("#run-link");
-      link.href = attempt.runUrl;
-      link.textContent = "View scheduled check ↗";
-    }
-    if (attempt.problems?.length) {
-      const issues = panel.querySelector("#attempt-issues");
-      const detail = document.createElement("p");
-      issues.querySelector("summary").after(detail);
-      showIssues(attempt.problems.map(problem => ({message: problem.issue, source: problem.source || problem.record})),
-        issues.querySelector("ul"), issues, issues.querySelector("summary"), detail);
-    }
+    const response = await fetch(url, {cache: "no-store", signal: AbortSignal.timeout(7000)});
+    return response.ok ? await response.json() : {};
   } catch {
-    // Keep the server-rendered fallback and workflow link when the run is unavailable.
+    return {};
   }
+}
+
+async function loadPublishingAttempt() {
+  const [snapshot, feed] = await Promise.all([
+    jsonOrEmpty("./publishing-attempt.json"),
+    jsonOrEmpty(PUBLISHING_RUNS)
+  ]);
+  const run = feed.workflow_runs?.[0];
+  const newer = run && (!snapshot.runId || run.id > snapshot.runId ||
+    (run.id === snapshot.runId && run.status === "completed" && snapshot.outcome === "inProgress"));
+  const attempt = newer ? {
+    runUrl: run.html_url,
+    startedAt: run.run_started_at || run.created_at,
+    outcome: run.status !== "completed" ? (run.status === "queued" ? "queued" : "inProgress")
+      : run.conclusion === "cancelled" ? "cancelled" : run.conclusion === "success" ? "completed" : "failed"
+  } : snapshot;
+
+  const outcomes = {
+    blocked: ["Validation failed", "Validation blocked this run"],
+    appUpdateRequired: ["App update needed", "App update required"],
+    published: ["Published", "Sheet changes published"],
+    noChanges: ["Up to date", "No changes to publish"],
+    completed: ["Checked", "Sheet check completed"],
+    failed: ["Failed", "Publishing run failed"],
+    cancelled: ["Cancelled", "Publishing run cancelled"],
+    queued: ["Queued", "Publishing run queued"],
+    inProgress: ["Running", "Publishing run in progress"]
+  };
+  if (!Object.hasOwn(outcomes, attempt.outcome)) return;
+
+  const panel = document.querySelector("#attempt");
+  const metric = document.querySelector("#attempt-kpi");
+  const runLink = panel.querySelector("#run-link");
+  const issues = panel.querySelector("#attempt-issues");
+  const list = issues.querySelector("ul");
+  const note = panel.querySelector("#attempt-note");
+  const date = new Date(attempt.checkedAt || attempt.startedAt);
+  const api = (attempt.versions || []).join(", ");
+  const previousAPI = api && !attempt.versions.includes(panel.dataset.currentApi);
+  const options = {timeZone:"America/New_York", month:"short", day:"numeric", year:"numeric",
+    hour:"numeric", minute:"2-digit", timeZoneName:"short"};
+
+  metric.dataset.outcome = attempt.outcome;
+  panel.dataset.outcome = attempt.outcome;
+  metric.textContent = outcomes[attempt.outcome][0];
+  panel.querySelector("#attempt-result").textContent = outcomes[attempt.outcome][1];
+  panel.querySelector("#attempt-date").textContent = [
+    api && "API " + api,
+    !Number.isNaN(date.valueOf()) && date.toLocaleString("en-US", options)
+  ].filter(Boolean).join(" · ");
+  document.querySelector("#attempt-kpi-meta").textContent = api ? "API " + api : "";
+  note.hidden = !previousAPI && attempt.outcome !== "appUpdateRequired";
+  note.textContent = previousAPI ? "This run checked an earlier API. See Live validation for the current Sheet."
+    : APP_UPDATE_REQUIRED;
+  runLink.href = githubLink(attempt.runUrl) || PUBLISHING_WORKFLOW;
+  runLink.textContent = "View publishing run ↗";
+  list.replaceChildren();
+  issues.hidden = true;
+  if (attempt.problems?.length) {
+    showIssues(attempt.problems.map(problem => ({message: problem.issue, source: problem.source || problem.record})),
+      list, issues, issues.querySelector("summary"), panel.querySelector("#attempt-description"));
+  }
+}
+
+function githubLink(value) {
+  return typeof value === "string" && value.startsWith("https://github.com/ssuffian/warrington-beacons/") ? value : null;
 }

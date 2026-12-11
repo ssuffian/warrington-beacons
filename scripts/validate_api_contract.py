@@ -12,13 +12,37 @@ def _path(error):
     return '$' + ''.join(f'[{part}]' if isinstance(part, int) else f'.{part}' for part in error.absolute_path)
 
 
+SCHEMA_CHANGE_KEYWORDS = {
+    'additionalProperties', 'unevaluatedProperties', 'required', 'dependentRequired',
+    'type', 'enum', 'const',
+}
+
+
+def shape_mismatch(error):
+    return error.validator in SCHEMA_CHANGE_KEYWORDS or (
+        bool(error.context) and all(shape_mismatch(cause) for cause in error.context)
+    )
+
+
+def candidate_issues(schema, document):
+    """Return issues and whether each is an incompatibility with the API shape."""
+    validator = Draft202012Validator(schema)
+    violations = sorted(validator.iter_errors(document), key=lambda error: list(error.absolute_path))
+    if violations:
+        return [(f'{_path(error)}: {error.message}', shape_mismatch(error))
+                for error in violations]
+    return [(message, False) for message in relationship_issues(document)]
+
+
 def validate_document(schema, document):
     """Return stable, human-readable schema and cross-record errors."""
-    validator = Draft202012Validator(schema)
-    errors = [f'{_path(error)}: {error.message}' for error in sorted(validator.iter_errors(document), key=lambda e: list(e.absolute_path))]
-    if errors or not isinstance(document, dict):
-        return errors
+    return [message for message, _ in candidate_issues(schema, document)]
 
+
+def relationship_issues(document):
+    errors = []
+    if not isinstance(document, dict):
+        return errors
     locations = document.get('locations', [])
     landmarks = document.get('landmarks', [])
     trails = document.get('trails', [])

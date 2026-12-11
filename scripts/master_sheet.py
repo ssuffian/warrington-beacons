@@ -10,6 +10,15 @@ KNS = {'k': 'http://www.opengis.net/kml/2.2'}
 IMAGE_ORIGIN = 'https://trails.warringtoneac.org'
 
 
+
+APP_UPDATE_REQUIRED = "This change requires an app update so contact the developer to bump the data schema version."
+
+
+def requires_app_update(issue):
+    return issue.startswith(APP_UPDATE_REQUIRED) or bool(
+        re.match(r"v[123] requires one Major per location\.", issue)
+    )
+
 def normalize_image_path(value):
     """Return a server-relative path while accepting clickable hosted URLs."""
     value = str(value or '').strip()
@@ -222,6 +231,12 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
     for where, issue in kml_errors: fail(where, issue)
     per_beacon_uuid = api_version == 'v5'
     uuid_fields = ('iBeaconUUID', 'altBeaconUUID')
+    if not per_beacon_uuid and any(
+        row.get('appStatus') == 'Active' and any(row.get(field, '').strip() for field in uuid_fields)
+        for row in t['Beacons']
+    ):
+        fail('API contract', f'{APP_UPDATE_REQUIRED} {api_version} cannot represent per-beacon UUIDs.')
+        return {}, errors
     published_by_location = {loc['id']: loc for loc in published_locations}
     locations = []
     seen_locations = set()
@@ -301,7 +316,7 @@ def validate(t, kml_path, api_version='v1', published_locations=()):
                 elif major is not None and lm['location'] in location_ids:
                     first_major, first_key = majors_by_location.setdefault(lm['location'], (major, where))
                     if major != first_major:
-                        fail(where, f'{api_version} requires one Major per location. '
+                        fail(where, f'{APP_UPDATE_REQUIRED} {api_version} requires one Major per location. '
                              f'{lm["location"]} has Major {first_major} on {first_key} and {major} on {where}.')
         if per_beacon_uuid:
             identities = {field: str(r.get(field, '')).strip() for field in uuid_fields}

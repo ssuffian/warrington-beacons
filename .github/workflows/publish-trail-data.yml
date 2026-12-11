@@ -1,0 +1,93 @@
+name: Publish trail data
+
+# Editors work in the master Sheet without GitHub access. Every run validates
+# the live Sheet; a passing snapshot that differs from the published data is
+# committed to main and deployed. A failing Sheet (for example, mid-edit)
+# publishes nothing and keeps the last good data.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      api_version:
+        description: API major version to publish from the master Sheet
+        required: true
+        default: v5
+        type: choice
+        options:
+          - v5
+          - v4
+          - v3
+          - v2
+
+permissions:
+  actions: write
+  contents: write
+
+concurrency:
+  group: publish-trail-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_BRANCH: ${{ github.event.repository.default_branch }}
+      API_VERSION: ${{ inputs.api_version || 'v5' }}
+      OUTPUT: ${{ runner.temp }}/warrington-master-validation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Test master Sheet validation
+        run: python3 -m unittest discover -s scripts -p 'test_master_sheet.py'
+      - name: Install contract validator
+        run: python3 -m pip install --disable-pip-version-check -r scripts/requirements-api-contract.txt
+      - name: Validate the live Sheet
+        id: check
+        run: |
+          # A Sheet that fails validation is an expected state while editors
+          # work, so it ends the run without publishing rather than failing it.
+          if python3 scripts/check_trail_data.py --api-version "$API_VERSION" --output-dir "$OUTPUT"; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          fi
+          test -f "$OUTPUT/report.json" || { echo "::error::The validator did not produce a report."; exit 1; }
+          if jq -e '.problems | any(.stage == "Input/runtime" or .stage == "Generator")' "$OUTPUT/report.json" >/dev/null; then
+            echo "::error::The Sheet could not be checked. See the report above."
+            exit 1
+          fi
+      - name: Save publishing validation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: publishing-validation
+          path: ${{ env.OUTPUT }}/report.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Publish changed data
+        if: steps.check.outputs.passed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          target="server/api/$API_VERSION"
+          cp "$OUTPUT/$API_VERSION/candidate.json" "$target/trails.json"
+          cp server/talking-trails.kml "$target/talking-trails.kml"
+          git add -- "$target/trails.json" "$target/talking-trails.kml"
+          if git diff --cached --quiet; then
+            echo "Published data is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish $API_VERSION trail data from the master Sheet" \
+            -m "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # Only the generated data files change here, so a rebase onto any
+          # concurrent push to main is safe.
+          git push origin "HEAD:$BASE_BRANCH" || {
+            git pull --rebase origin "$BASE_BRANCH"
+            git push origin "HEAD:$BASE_BRANCH"
+          }
+          # Pushes made with GITHUB_TOKEN do not trigger other workflows.
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE_BRANCH"

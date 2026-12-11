@@ -107,11 +107,19 @@ Never repoint a released app to a moving
 `latest` endpoint, and never overwrite an older major version with a breaking
 schema.
 
-An ordinary site deployment must never regenerate served app JSON. After a
-successful scheduled check, **Prepare trail data release** validates v4 from
-a fresh Sheet snapshot, records changed data in a pull
-request, and publishes only after validation and merge succeed. A manual run
-opens a review pull request by default. Add a new major version only after its
+Sheet editors do not have GitHub access, so Sheet edits publish
+automatically. **Publish trail data** runs every 15 minutes (or manually). It
+validates the live Sheet for the current API major (v5). A passing snapshot that
+differs from the published data is committed directly to `main`, so every
+published version stays in Git history for rollback, and the workflow then
+starts the Pages deploy. A failing Sheet, including one that is mid-edit,
+publishes nothing and keeps the last good data; that run still succeeds and
+records the report for the dashboard. The publishing dashboard shows editors
+the live validation result and pending changes. Site deploys serve only the
+committed data and must never regenerate app JSON themselves.
+Keep only three workflows for this flow: Publish trail data, Protect published
+API contracts (schema immutability and app pins), and Deploy server files to
+Pages. Add a new major version (and point the publisher at it) only after its
 generator, fixtures, both apps and `server/api/versions.json` are ready.
 
 Treat `server/api/vN/schema.json` and its documented cross-record invariants as

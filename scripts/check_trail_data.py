@@ -14,8 +14,8 @@ import sys
 import shutil
 
 from fetch_master_sheet import SHEET_ID, tab_hashes
-from master_sheet import ROOT, tables
-from validate_api_contract import validate_document
+from master_sheet import APP_UPDATE_REQUIRED, ROOT, requires_app_update, tables
+from validate_api_contract import candidate_issues
 
 VERSIONS = ('v5',)
 
@@ -69,7 +69,8 @@ def check_snapshot(source, kml, output, versions=VERSIONS):
                 with report.open() as stream:
                     errors = list(csv.DictReader(stream))
             for error in errors:
-                problems.append({'version': version, 'stage': 'Sheet/KML', **error,
+                stage = 'App update required' if requires_app_update(error['issue']) else 'Sheet/KML'
+                problems.append({'version': version, 'stage': stage, **error,
                                  'source': source_details(source, error['record'], error['issue'])})
             if not errors:
                 problems.append({'version': version, 'stage': 'Generator', 'record': 'Input',
@@ -77,8 +78,9 @@ def check_snapshot(source, kml, output, versions=VERSIONS):
             continue
         candidate = json.loads((directory/'candidate.json').read_text())
         schema = json.loads((ROOT/'server/api'/version/'schema.json').read_text())
-        for issue in validate_document(schema, candidate):
-            problems.append({'version': version, 'stage': 'JSON schema/relationships',
+        for issue, app_update in candidate_issues(schema, candidate):
+            stage = 'App update required' if app_update else 'JSON schema/relationships'
+            problems.append({'version': version, 'stage': stage,
                              'record': str(ROOT/'server/api'/version/'schema.json'),
                              'issue': issue, 'source': ''})
     return problems
@@ -89,8 +91,12 @@ def write_report(output, problems, run_url='', *, sheet_tabs=None, matches_publi
     checked_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
     lines = [f'Trail data check: {status}',
              f'Checked: {checked_at}',
-             'API versions: '+', '.join(versions),
-             'Published data: unchanged. This check creates no release pull request.', '']
+             'API versions: '+', '.join(versions)]
+    if matches_published is True:
+        lines.append('Published data: unchanged. Nothing to publish.')
+    elif matches_published is False:
+        lines.append('Published data: changed. Publish trail data commits and deploys this snapshot.')
+    lines.append('')
     if run_url:
         lines.extend([f'Workflow run: {run_url}', ''])
     if not problems:
@@ -101,6 +107,8 @@ def write_report(output, problems, run_url='', *, sheet_tabs=None, matches_publi
         for problem in problems:
             key = tuple(problem.get(k, '') for k in ('stage', 'record', 'issue', 'source'))
             grouped.setdefault(key, []).append(problem['version'])
+        if any(problem['stage'] == 'App update required' for problem in problems):
+            lines.append(APP_UPDATE_REQUIRED)
         lines.append(f'{len(grouped)} distinct problem(s):')
         for index, ((stage, record, issue, source), affected_versions) in enumerate(grouped.items(), 1):
             lines.extend(['', f'{index}. {record} ({", ".join(affected_versions)}; {stage})',
@@ -151,19 +159,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, help='Use an existing workbook or CSV directory instead of downloading')
     parser.add_argument('--sheet-id', default=SHEET_ID)
+    parser.add_argument('--api-version', choices=('v2', 'v3', 'v4', 'v5'), default=VERSIONS[0])
     parser.add_argument('--kml', type=Path, default=ROOT/'server/talking-trails.kml')
     parser.add_argument('--output-dir', type=Path, required=True)
     parser.add_argument('--send-failure-email', action='store_true')
     args = parser.parse_args()
+    versions = (args.api_version,)
     output = args.output_dir.resolve()
     if output == ROOT or output.is_relative_to(ROOT/'server'):
         parser.error('Use a review output directory outside server/')
     output.mkdir(parents=True, exist_ok=True)
     source = args.source or output/'sheet'
     # Avoid stale CSV/candidate reports when reusing an output directory.
-    if args.source and any(source.resolve().is_relative_to(output/version) for version in VERSIONS):
+    if args.source and any(source.resolve().is_relative_to(output/version) for version in versions):
         parser.error('Source must be outside the generated API output folders')
-    for version in VERSIONS:
+    for version in versions:
         shutil.rmtree(output/version, ignore_errors=True)
     sheet_tabs = matches_published = None
     try:
@@ -175,21 +185,21 @@ def main():
             if result.returncode:
                 raise ValueError('Sheet download failed. '+result.stderr.strip())
             sheet_tabs = tab_hashes(source, args.sheet_id)
-        problems = check_snapshot(source, args.kml, output)
+        problems = check_snapshot(source, args.kml, output, versions)
         if not problems:
             kml = args.kml.read_bytes()
             matches_published = all(
                 json.loads((output/version/'candidate.json').read_text())
                 == json.loads((ROOT/'server/api'/version/'trails.json').read_text())
                 and kml == (ROOT/'server/api'/version/'talking-trails.kml').read_bytes()
-                for version in VERSIONS
+                for version in versions
             )
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
-        problems = [{'version': '/'.join(VERSIONS), 'stage': 'Input/runtime', 'record': 'Snapshot',
+        problems = [{'version': '/'.join(versions), 'stage': 'Input/runtime', 'record': 'Snapshot',
                      'issue': str(exc), 'source': ''}]
     repo, run_id = os.environ.get('GITHUB_REPOSITORY'), os.environ.get('GITHUB_RUN_ID')
     run_url = f'https://github.com/{repo}/actions/runs/{run_id}' if repo and run_id else ''
-    report = write_report(output, problems, run_url, sheet_tabs=sheet_tabs, matches_published=matches_published)
+    report = write_report(output, problems, run_url, sheet_tabs=sheet_tabs, matches_published=matches_published, versions=versions)
     print(report)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:

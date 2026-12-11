@@ -3,12 +3,12 @@ name: Protect published API contracts
 on:
   pull_request:
     paths:
-      - server/api/v*/schema.json
-      - .github/workflows/api-contract.yml
-  push:
-    branches: [main]
-    paths:
-      - server/api/v*/schema.json
+      - server/api/**
+      - android/app/build.gradle.kts
+      - android/app/src/main/java/org/warringtontownship/parks/android/data/network/TrailsApiService.kt
+      - ios/WarringtonTalkingTrails.xcodeproj/project.pbxproj
+      - ios/WarringtonTalkingTrails/Service/Utils.swift
+      - scripts/validate_app_builds.py
       - .github/workflows/api-contract.yml
 
 permissions:
@@ -28,8 +28,15 @@ jobs:
           changed="$(git diff --name-only "$BASE_SHA" HEAD -- 'server/api/v*/schema.json')"
           for schema in $changed; do
             if git cat-file -e "$BASE_SHA:$schema" 2>/dev/null; then
-              echo "::error file=$schema::Published API schemas are immutable. Add a new /api/vN/schema.json and update the apps instead."
+              echo "::error file=$schema::This change requires an app update so contact the developer to bump the data schema version."
               exit 1
             fi
+            version=$(basename "$(dirname "$schema")")
+            jq -e --arg api "$version" '("v" + (.currentVersion | tostring)) == $api' server/api/versions.json >/dev/null ||
+              { echo "::error file=$schema::Register the new major as current in server/api/versions.json."; exit 1; }
+            jq -e --arg api "$version" '.currentBuilds | .ios.apiVersion == $api and .android.apiVersion == $api' server/api/app-builds.json >/dev/null ||
+              { echo "::error file=$schema::This change requires an app update so contact the developer to bump the data schema version."; exit 1; }
           done
           echo "No published API schema was changed."
+      - name: Check mobile build API pins
+        run: python3 scripts/validate_app_builds.py
