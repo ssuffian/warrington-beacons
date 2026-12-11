@@ -56,11 +56,11 @@ enum Direction: Hashable {
 
     // This could be BeaconScannerDelegate.updateLocation
     // This class us called UserData but I'm adding functions like a controller, sorry
-    func updateLocation(minor: Int, major: Int? = nil) {
-        print("\(type(of:self)): \(#function) minor=\(minor)")
+    func updateLocation(beacon: BeaconID) {
+        print("\(type(of:self)): \(#function) beacon=\(beacon)")
 
-        // Beacons identify places by beaconMinor; places without one never match.
-        guard let landmark = landmarkService.getLandmarkByBeaconMinor(minor, major: major) else { return }
+        // A beacon identifies a place by its own Major and Minor (v5).
+        guard let landmark = landmarkService.getLandmark(byBeacon: beacon) else { return }
 
         // It seems like there should be better way to tell which screens are visible, hacking with env variables
         if isTrailTour {

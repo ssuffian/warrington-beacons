@@ -89,33 +89,73 @@ class MapServiceTest: XCTestCase {
         XCTAssertNil(green.end)
     }
 
-    func testBeaconMinorMatching() throws {
-        let service = try XCTUnwrap(testLandmarkService)
-        XCTAssertEqual(service.getLandmarkByBeaconMinor(1)?.id, "EAC-2")
-        XCTAssertEqual(service.getLandmarkByBeaconMinor(1002)?.id, "LP-2")
-        XCTAssertNil(service.getLandmarkByBeaconMinor(65535))
+    // The published v5 snapshot: every beacon carries its own Major and UUIDs.
+    private func v5Data() throws -> WarringtonTalkingTrailsData {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("server/api/v5/trails.json")
+        return try JSONDecoder().decode(WarringtonTalkingTrailsData.self, from: Data(contentsOf: url))
     }
 
-    func testMatchesBeaconMajorAndMinorAtTheSameLocation() throws {
-        var data = try XCTUnwrap(decodedData)
-        let first = try XCTUnwrap(data.landmarks.firstIndex { $0.id == "EAC-2" })
-        let second = try XCTUnwrap(data.landmarks.firstIndex { $0.id == "LP-2" })
-        data.landmarks[first].beaconMajor = 20
-        data.landmarks[second].beaconMajor = 6000
+    func testEveryV5BeaconMatchesItsPlaceByMajorAndMinor() throws {
+        let data = try v5Data()
+        let service = LandmarkService()
+        service.processData(data)
+        let beacons = data.landmarks.filter { $0.beaconMinor != nil }
+        XCTAssertFalse(beacons.isEmpty)
+        for place in beacons {
+            let beacon = try XCTUnwrap(place.beaconID, "\(place.id) has a Minor but no Major")
+            XCTAssertEqual(service.getLandmark(byBeacon: beacon)?.id, place.id)
+        }
+    }
+
+    func testBeaconMajorMustMatchToo() throws {
+        let data = try v5Data()
+        let service = LandmarkService()
+        service.processData(data)
+        let place = try XCTUnwrap(data.landmarks.first { $0.beaconID != nil })
+        let beacon = try XCTUnwrap(place.beaconID)
+        let otherMajors = Set(data.landmarks.compactMap(\.beaconMajor)).subtracting([beacon.major])
+        for major in otherMajors.union([65535]) {
+            XCTAssertNil(service.getLandmark(byBeacon: BeaconID(major: major, minor: beacon.minor)))
+        }
+        XCTAssertNil(service.getLandmark(byBeacon: BeaconID(major: beacon.major, minor: 65535)))
+    }
+
+    func testPlacesSharingALocationCanHaveDifferentMajors() throws {
+        var data = try v5Data()
+        let beaconIndices = data.landmarks.indices.filter { data.landmarks[$0].beaconMinor != nil }
+        let first = beaconIndices[0], second = beaconIndices[1]
+        data.landmarks[first].beaconMajor = 41
+        data.landmarks[second].beaconMajor = 42
         data.landmarks[second].location = data.landmarks[first].location
         let service = LandmarkService()
         service.processData(data)
-        XCTAssertEqual(service.getLandmarkByBeaconMinor(1, major: 20)?.id, "EAC-2")
-        XCTAssertEqual(service.getLandmarkByBeaconMinor(1002, major: 6000)?.id, "LP-2")
-        XCTAssertNil(service.getLandmarkByBeaconMinor(1002, major: 20))
+        let firstMinor = try XCTUnwrap(data.landmarks[first].beaconMinor)
+        let secondMinor = try XCTUnwrap(data.landmarks[second].beaconMinor)
+        XCTAssertEqual(service.getLandmark(byBeacon: BeaconID(major: 41, minor: firstMinor))?.id, data.landmarks[first].id)
+        XCTAssertEqual(service.getLandmark(byBeacon: BeaconID(major: 42, minor: secondMinor))?.id, data.landmarks[second].id)
+        XCTAssertNil(service.getLandmark(byBeacon: BeaconID(major: 41, minor: secondMinor)))
     }
 
-    func testPlaceWithoutBeaconMinorNeverMatches() throws {
+    func testRangesEachBeaconByItsOwnIBeaconIdentity() throws {
+        let data = try v5Data()
+        let regions = LandmarkService.beaconRegions(data.landmarks).map { "\($0.uuid)/\($0.major)/\($0.minor)" }
+        let expected = data.landmarks.compactMap { place -> String? in
+            guard let beacon = place.beaconID, let uuid = place.iBeaconUUID else { return nil }
+            return "\(uuid)/\(beacon.major)/\(beacon.minor)"
+        }
+        XCTAssertFalse(regions.isEmpty)
+        XCTAssertEqual(Set(regions), Set(expected))
+    }
+
+    func testPlaceWithoutABeaconNeverMatches() throws {
         let json = #"""
         {
           "locations": [],
           "landmarks": [
-            {"id": "X-1", "beaconMinor": 7, "imagePath": "x/images/a.jpg",
+            {"id": "X-1", "beaconMajor": 17, "beaconMinor": 7, "iBeaconUUID": "035a0617-0875-4cc7-a29c-be0caa8f557c",
+             "imagePath": "x/images/a.jpg",
              "coordinates": {"latitude": 40.0, "longitude": -75.0}, "name": "Beacon place",
              "category": "PointOfInterest", "description": "d", "longDescription": "ld", "imageAlt": "a"},
             {"id": "X-2", "imagePath": "x/images/b.jpg",
@@ -131,17 +171,18 @@ class MapServiceTest: XCTestCase {
           }]
         }
         """#.data(using: .utf8)!
+        let data = try JSONDecoder().decode(WarringtonTalkingTrailsData.self, from: json)
         let service = LandmarkService()
-        service.processData(try JSONDecoder().decode(WarringtonTalkingTrailsData.self, from: json))
+        service.processData(data)
 
         let quiet = try XCTUnwrap(service.getLandmarkById(id: "X-2"))
-        XCTAssertNil(quiet.beaconMinor)
+        XCTAssertNil(quiet.beaconID)
         XCTAssertEqual(service.getLandmarksByTrailId(id: "t").map(\.id), ["X-1", "X-2"])
-        XCTAssertEqual(service.getLandmarkByBeaconMinor(7)?.id, "X-1")
+        XCTAssertEqual(service.getLandmark(byBeacon: BeaconID(major: 17, minor: 7))?.id, "X-1")
         for minor in [0, 1, 2, 8, 65535] {
-            XCTAssertNil(service.getLandmarkByBeaconMinor(minor), "minor \(minor)")
+            XCTAssertNil(service.getLandmark(byBeacon: BeaconID(major: 17, minor: minor)), "minor \(minor)")
         }
-        XCTAssertFalse(service.getLandmarks().contains { $0.id == "X-2" && $0.beaconMinor != nil })
+        XCTAssertEqual(LandmarkService.beaconRegions(data.landmarks).count, 1)
     }
 
     func testPointsToNextLandmark() throws {
@@ -253,7 +294,6 @@ class MapServiceTest: XCTestCase {
 
         let decoded = try JSONDecoder().decode(WarringtonTalkingTrailsData.self, from: json)
         XCTAssertEqual(decoded.locations?.count, 1)
-        XCTAssertNil(decoded.site)
 
         let service = LandmarkService()
         service.processData(decoded)

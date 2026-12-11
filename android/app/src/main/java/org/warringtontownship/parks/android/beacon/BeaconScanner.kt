@@ -18,10 +18,11 @@ import org.altbeacon.beacon.service.ArmaRssiFilter
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** A ranged beacon. v5 identifies each beacon by its own Major and Minor. */
 data class DetectedBeacon(
+    val majorCode: Int,
     val minorCode: Int,
     val distance: Double,
-    val majorCode: Int? = null,
 )
 
 /**
@@ -91,7 +92,7 @@ class BeaconScanner @Inject constructor(
         val detected = beacons.mapNotNull { beacon ->
             val minor = beacon.id3?.toInt() ?: return@mapNotNull null
             val major = beacon.id2?.toInt() ?: return@mapNotNull null
-            DetectedBeacon(minorCode = minor, distance = beacon.distance, majorCode = major)
+            DetectedBeacon(majorCode = major, minorCode = minor, distance = beacon.distance)
         }
         synchronized(detectionsByRegion) {
             // If stopScanning() already ran, it cleared the flows under this same
@@ -134,7 +135,7 @@ class BeaconScanner @Inject constructor(
                     "park-beacons-${spec.uuid}-${spec.majorCode}-${spec.minorCode}",
                     Identifier.parse(spec.uuid),
                     Identifier.fromInt(spec.majorCode),
-                    spec.minorCode?.let(Identifier::fromInt),
+                    Identifier.fromInt(spec.minorCode),
                 )
             }
             this.regions = started

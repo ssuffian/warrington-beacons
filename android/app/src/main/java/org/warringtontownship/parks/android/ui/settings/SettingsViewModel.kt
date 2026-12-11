@@ -88,9 +88,9 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             beaconScanner.detectedBeacons.collect { beacons ->
                 _beaconList.value = beacons.map { beacon ->
-                    val landmark = trailRepository.getLandmarkByBeaconMinor(beacon.minorCode, beacon.majorCode)
+                    val landmark = trailRepository.getLandmarkByBeacon(beacon.majorCode, beacon.minorCode)
                     BeaconDisplayItem(
-                        landmarkName = landmark?.name ?: "Unknown (${beacon.minorCode})",
+                        landmarkName = landmark?.name ?: "Unknown (${beacon.majorCode}/${beacon.minorCode})",
                         distance = beacon.distance,
                     )
                 }

@@ -17,6 +17,10 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 
 class TrailRepositoryTest {
 
+    private companion object {
+        const val V5_FILE = "../../server/api/v5/trails.json"
+    }
+
     private class FakeApiService : TrailsApiService {
         override suspend fun getTrailKml(): okhttp3.ResponseBody = throw java.io.IOException("Offline KML")
         override suspend fun getTrailsData(): TrailsData =
@@ -49,36 +53,78 @@ class TrailRepositoryTest {
         assertEquals("api/v5/talking-trails.kml", TrailsApiContract.KML_PATH)
     }
 
-    @Test
-    fun `ranges and matches different Majors within Upper Nike Park`() = runBlocking {
-        val api = object : TrailsApiService {
+    private suspend fun v5Repository(edit: (TrailsData) -> TrailsData = { it }): TrailRepository {
+        val data = Gson().fromJson(File(V5_FILE).readText(), TrailsData::class.java)
+        val repo = TrailRepository(object : TrailsApiService {
             override suspend fun getTrailKml(): okhttp3.ResponseBody = throw java.io.IOException("Offline KML")
-            override suspend fun getTrailsData(): TrailsData = Gson().fromJson(
-                File("../../server/api/v4/trails.json").readText(), TrailsData::class.java,
-            )
-        }
-        val repo = TrailRepository(api)
+            override suspend fun getTrailsData(): TrailsData = edit(data)
+        })
         repo.loadData()
-        val nike = repo.getLocations().first { it.id == "upper-nike-park" }
-        assertTrue(BeaconRegion(requireNotNull(nike.iBeaconUUID), 6000) in repo.getBeaconRegions())
-        assertTrue(BeaconRegion(requireNotNull(nike.iBeaconUUID), 20) in repo.getBeaconRegions())
-        assertEquals("LP-25", repo.getLandmarkByBeaconMinor(6001, 6000)?.id)
-        assertEquals("EAC-5", repo.getLandmarkByBeaconMinor(4, 20)?.id)
-        assertNull(repo.getLandmarkByBeaconMinor(6001, 20))
+        return repo
     }
 
     @Test
-    fun `ranges the complete per-beacon identifiers in v5`() = runBlocking {
-        val api = object : TrailsApiService {
-            override suspend fun getTrailKml(): okhttp3.ResponseBody = throw java.io.IOException("Offline KML")
-            override suspend fun getTrailsData(): TrailsData = Gson().fromJson(
-                File("../../server/api/v5/trails.json").readText(), TrailsData::class.java,
-            )
+    fun `every v5 beacon matches its own place by Major and Minor`() = runBlocking {
+        val repo = v5Repository()
+        val beacons = repo.getLandmarks().filter { it.beaconMinor != null }
+        assertTrue(beacons.isNotEmpty())
+        for (place in beacons) {
+            assertEquals(place.id, repo.getLandmarkByBeacon(place.beaconMajor!!, place.beaconMinor!!)?.id)
         }
-        val repo = TrailRepository(api)
-        repo.loadData()
-        assertTrue(BeaconRegion("035a0617-0875-4cc7-a29c-be0caa8f557c", 6000, 6001) in repo.getBeaconRegions())
-        assertTrue(repo.getBeaconRegions().all { it.minorCode != null })
+    }
+
+    @Test
+    fun `a beacon's Major must match too, whatever the place's location`() = runBlocking {
+        val repo = v5Repository()
+        val place = repo.getLandmarks().first { it.beaconMinor != null }
+        val otherMajors = repo.getLandmarks().mapNotNull { it.beaconMajor }.toSet() - place.beaconMajor!!
+        for (major in otherMajors + 65535) assertNull(repo.getLandmarkByBeacon(major, place.beaconMinor!!))
+        assertNull(repo.getLandmarkByBeacon(place.beaconMajor!!, 65535))
+    }
+
+    @Test
+    fun `places sharing a location can have different Majors`() = runBlocking {
+        // Majors are per beacon: give two beacons at one location different Majors.
+        val repo = v5Repository { data ->
+            val (first, second) = data.landmarks.filter { it.beaconMinor != null }.take(2)
+            data.copy(landmarks = data.landmarks.map {
+                when (it.id) {
+                    first.id -> it.copy(beaconMajor = 41)
+                    second.id -> it.copy(beaconMajor = 42, location = first.location)
+                    else -> it
+                }
+            })
+        }
+        val (first, second) = repo.getLandmarks().filter { it.beaconMinor != null }.take(2)
+        assertEquals(first.id, repo.getLandmarkByBeacon(41, first.beaconMinor!!)?.id)
+        assertEquals(second.id, repo.getLandmarkByBeacon(42, second.beaconMinor!!)?.id)
+        assertNull(repo.getLandmarkByBeacon(41, second.beaconMinor!!))
+    }
+
+    @Test
+    fun `ranges each v5 beacon under its own UUIDs, Major and Minor`() = runBlocking {
+        val repo = v5Repository()
+        val expected = repo.getLandmarks().filter { it.beaconMinor != null }.flatMap { place ->
+            listOfNotNull(place.iBeaconUUID, place.altBeaconUUID).distinct()
+                .map { BeaconRegion(it, place.beaconMajor!!, place.beaconMinor!!) }
+        }
+        assertEquals(expected.toSet(), repo.getBeaconRegions().toSet())
+        assertTrue(repo.getBeaconRegions().isNotEmpty())
+    }
+
+    @Test
+    fun `a place without a beacon is never matched or ranged`() = runBlocking {
+        val original = Gson().fromJson(File(V5_FILE).readText(), TrailsData::class.java)
+            .landmarks.first { it.beaconMinor != null }
+        val repo = v5Repository { data ->
+            data.copy(landmarks = data.landmarks.map {
+                if (it.id == original.id) it.copy(beaconMajor = null, beaconMinor = null,
+                    iBeaconUUID = null, altBeaconUUID = null) else it
+            })
+        }
+        assertEquals(original.id, repo.getLandmarkById(original.id)?.id)
+        assertNull(repo.getLandmarkByBeacon(original.beaconMajor!!, original.beaconMinor!!))
+        assertTrue(repo.getBeaconRegions().none { it.minorCode == original.beaconMinor && it.majorCode == original.beaconMajor })
     }
 
     @Test
@@ -144,32 +190,6 @@ class TrailRepositoryTest {
     }
 
     @Test
-    fun `beacons match places by beaconMinor, never by place ID`() {
-        assertEquals("LP-2", repository.getLandmarkByBeaconMinor(1002)?.id)
-        assertNull(repository.getLandmarkByBeaconMinor(65535))
-    }
-
-    @Test
-    fun `a place without beaconMinor is never matched by a beacon`() = runBlocking {
-        val base = FakeApiService().getTrailsData()
-        val beaconFree = base.landmarks.first().copy(id = "NB-1", beaconMinor = null)
-        val api = object : TrailsApiService {
-            override suspend fun getTrailKml(): okhttp3.ResponseBody = throw java.io.IOException("Offline KML")
-            override suspend fun getTrailsData(): TrailsData =
-                base.copy(landmarks = listOf(beaconFree) + base.landmarks.drop(1))
-        }
-        val repo = TrailRepository(api)
-        repo.loadData()
-        assertEquals("NB-1", repo.getLandmarkById("NB-1")?.id)
-        // Its former minor, and every value no remaining place broadcasts, match nothing.
-        val formerMinor = base.landmarks.first().beaconMinor!!
-        assertNull(repo.getLandmarkByBeaconMinor(formerMinor))
-        val minors = repo.getLandmarks().mapNotNull { it.beaconMinor }.toSet()
-        assertTrue((0..65535).filterNot { it in minors }.all { repo.getLandmarkByBeaconMinor(it) == null })
-        assertTrue(minors.all { repo.getLandmarkByBeaconMinor(it)?.id != "NB-1" })
-    }
-
-    @Test
     fun `groups landmarks by location in locations order`() {
         val grouped = repository.getLandmarksByLocation()
         assertEquals(listOf("lions-pride-park", "us-202", "upper-nike-park", "lower-nike-park",
@@ -180,18 +200,14 @@ class TrailRepositoryTest {
     }
 
     @Test
-    fun `ranges every location major under both advertisement UUIDs`() {
-        // Each beacon dual-advertises, and the frames can carry different UUIDs
-        // (Lions Pride AltBeacon frames use 00112233-…), so every major must be
-        // ranged under both of its location's UUIDs or one frame is invisible to
-        // the scanner. US-202's two UUIDs match, so it collapses to one region.
-        assertEquals(
-            listOf(
-                BeaconRegion("035a0617-0875-4cc7-a29c-be0caa8f557c", 17),
-                BeaconRegion("00112233-4455-6677-8899-aabbccddeeff", 17),
-                BeaconRegion("035a0617-0875-4cc7-a29c-be0caa8f557c", 20),
-            ),
-            repository.getBeaconRegions(),
-        )
+    fun `a beacon whose frames carry different UUIDs is ranged under both`() = runBlocking {
+        // Lions Pride hardware advertises its AltBeacon frame under 00112233-…,
+        // so ranging only the iBeacon UUID would leave one frame invisible.
+        val repo = v5Repository()
+        val place = repo.getLandmarks().first {
+            it.iBeaconUUID != null && it.altBeaconUUID != null && it.iBeaconUUID != it.altBeaconUUID
+        }
+        val regions = repo.getBeaconRegions().filter { it.majorCode == place.beaconMajor && it.minorCode == place.beaconMinor }
+        assertEquals(setOf(place.iBeaconUUID, place.altBeaconUUID), regions.map { it.uuid }.toSet())
     }
 }

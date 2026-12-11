@@ -14,11 +14,11 @@ struct BeaconInfoView: View {
 
     init(beacon: RangedBeacon) {
         self.beacon = beacon
-        self.landmark = landmarkService.getLandmarkByBeaconMinor(beacon.minor, major: beacon.major)
+        self.landmark = landmarkService.getLandmark(byBeacon: beacon.id)
     }
     var body: some View {
         HStack {
-            Text("\(self.beacon.minor)")
+            Text("\(self.beacon.id.description)")
             if let landmark = self.landmark {
                 Text(landmark.name).frame(width: 125, alignment: .leading)
             } else {

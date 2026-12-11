@@ -95,9 +95,10 @@ The maps remain `UIViewRepresentable`-wrapped MapKit (the correct approach — S
 iOS ranges **iBeacon** natively through CoreLocation (the RadBeacon E4 units on the
 trail broadcast both iBeacon for iOS and AltBeacon for Android):
 
-- Ranging uses distinct iBeacon UUID and Major pairs, both from each landmark's
-  beacon fields (`iBeaconUUID`, `beaconMajor`). Older data without a per-beacon
-  UUID falls back to the location's `iBeaconUUID`.
+- Ranging uses one constraint per beacon from its own `iBeaconUUID`, `beaconMajor`
+  and `beaconMinor` (`LandmarkService.beaconRegions`). A detection matches the place
+  whose `beaconMajor` and `beaconMinor` both match (`getLandmark(byBeacon:)`);
+  sighting counts and the notification cooldown are kept per beacon (`BeaconID`).
 - Ranging runs only while the Park Map, an active tour, or the debug Beacons tab is
   showing (start/stop in `onAppear`/`onDisappear`). Requires when-in-use location
   permission; a denial shows an alert pointing to Settings.
@@ -143,26 +144,25 @@ in terms of a plain `RangedBeacon` value type instead of the un-constructible
 `CLBeacon`, so detections can be injected directly. A debug-only
 `warringtontalkingtrails://` URL handler (registered in `Info.plist`, dispatched from
 the SwiftUI app's `.onOpenURL`, and handled by
-`FakeBeacon` in `BeaconScanner.swift`) drives it. Use the `simulate_beacon.sh` script
-at the repo root:
+`FakeBeacon` in `BeaconScanner.swift`) drives it. Use `ios/simulate_beacon.sh`:
 
 ```bash
-./simulate_beacon.sh 7          # near the place whose beaconMinor is 7 (1.0 m)
-./simulate_beacon.sh 7 2.5      # ...at 2.5 m
-./simulate_beacon.sh walk       # auto-walk stops 1..16, 8s each
-./simulate_beacon.sh clear      # out of range of everything
+./simulate_beacon.sh 17/1016            # near Butterflies (1.0 m)
+./simulate_beacon.sh 17/1016 2.5        # ...at 2.5 m
+./simulate_beacon.sh walk green-trail   # walk a trail's beacon stops, 8s each
+./simulate_beacon.sh clear              # out of range of everything
 ```
 
 Behavior notes:
 - Works only on a **booted simulator** running a **debug** build. It resolves to
-  `xcrun simctl openurl booted warringtontalkingtrails://fakebeacon?minor=<beaconMinor>&distance=<m>`.
+  `xcrun simctl openurl booted warringtontalkingtrails://fakebeacon?major=<beaconMajor>&minor=<beaconMinor>&distance=<m>`.
 - **First send may show an "Open in Warrington Talking Trails?" prompt** — that's iOS's
   confirmation when a URL targets the already-frontmost app; tap Open. Sending while
   the app is backgrounded delivers cleanly and foregrounds it.
 - Injection is one beacon at a time (matching how iOS ranges a nearest beacon) and
   bypasses the seen-count / 60s cooldown debounce on purpose — dev loops shouldn't
   wait a minute. The debounce still governs the real radio path.
-- Beacon minors are the landmarks' `beaconMinor` values in the v5 JSON.
+- A fake beacon is a place's `beaconMajor/beaconMinor` from `server/api/v5/trails.json`.
 - **Release safety:** the `FakeBeacon` handler and injection methods are wrapped in
   `#if DEBUG` — verified absent from the release binary (0 symbols). The
   `warringtontalkingtrails` URL-scheme *declaration* in `Info.plist` is static and remains in

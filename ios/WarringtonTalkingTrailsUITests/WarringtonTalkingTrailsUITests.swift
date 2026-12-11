@@ -83,9 +83,14 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         let continueButton = app.buttons["Continue"]
         if continueButton.waitForExistence(timeout: 5) { continueButton.tap() }
 
-        let search = app.buttons["Search"]
-        XCTAssertTrue(search.waitForExistence(timeout: 25))
-        search.tap()
+        waitForMapData(in: app)
+
+        // The results list is lazy and only renders rows on screen, so filter to
+        // the place rather than depend on where the published data lists it.
+        let searchField = app.textFields["Search"]
+        tap(app.buttons["Search"], until: searchField)
+        searchField.tap()
+        searchField.typeText("Park Entrance")
 
         let parkEntrance = app.buttons.matching(
             NSPredicate(format: "label BEGINSWITH 'Park Entrance,'")).firstMatch
@@ -104,12 +109,10 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         XCTAssertTrue(closeDetails.exists, "Landmark details should remain available after scrolling")
         closeDetails.tap()
 
-        app.tabBars.buttons["About"].tap()
-        XCTAssertTrue(app.staticTexts["Warrington Talking Trails"].waitForExistence(timeout: 5))
+        tap(app.tabBars.buttons["About"], until: app.staticTexts["Warrington Talking Trails"])
 
-        app.tabBars.buttons["Settings"].tap()
         let simplifiedText = app.switches["Simplified Text"]
-        XCTAssertTrue(simplifiedText.waitForExistence(timeout: 5))
+        tap(app.tabBars.buttons["Settings"], until: simplifiedText)
         simplifiedText.tap()
 
         if app.tabBars.buttons["Beacons"].exists {
@@ -182,16 +185,13 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         let continueButton = app.buttons["Continue"]
         if continueButton.waitForExistence(timeout: 15) { continueButton.tap() }
 
-        let search = app.buttons["Search"]
-        XCTAssertTrue(search.waitForExistence(timeout: 25))
+        waitForMapData(in: app)
         try auditVoiceOver(in: app)
 
-        app.tabBars.buttons["About"].tap()
-        XCTAssertTrue(app.staticTexts["Warrington Talking Trails"].waitForExistence(timeout: 5))
+        tap(app.tabBars.buttons["About"], until: app.staticTexts["Warrington Talking Trails"])
         try auditVoiceOver(in: app)
 
-        app.tabBars.buttons["Settings"].tap()
-        XCTAssertTrue(app.switches["Simplified Text"].waitForExistence(timeout: 5))
+        tap(app.tabBars.buttons["Settings"], until: app.switches["Simplified Text"])
         try auditVoiceOver(in: app)
 
         if app.tabBars.buttons["Beacons"].exists {
@@ -265,6 +265,25 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
                 )
             }
         }
+    }
+
+    /// Waits until the park map shows pins, i.e. the trail data has loaded and the
+    /// map has rendered. Taps sent before then are sometimes dropped.
+    private func waitForMapData(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.buttons["Search"].waitForExistence(timeout: 25), file: file, line: line)
+        let pin = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'landmark-map-pin-'")).firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 25), "Park map should show pins once data loads", file: file, line: line)
+    }
+
+    /// Taps `element` until `target` appears. A single tap can be absorbed while
+    /// the map is still settling or a system alert is being dismissed.
+    private func tap(_ element: XCUIElement, until target: XCUIElement, attempts: Int = 3,
+                     file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<attempts {
+            if element.waitForExistence(timeout: 5) { element.tap() }
+            if target.waitForExistence(timeout: 5) { return }
+        }
+        XCTFail("\(target) did not appear after tapping \(element) \(attempts) times", file: file, line: line)
     }
 
     private func attach(_ app: XCUIApplication, name: String) {

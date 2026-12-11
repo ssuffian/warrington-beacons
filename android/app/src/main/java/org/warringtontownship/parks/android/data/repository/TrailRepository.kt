@@ -61,14 +61,12 @@ class TrailRepository @Inject constructor(
     fun getLandmarkById(id: String): Landmark? = data?.landmarks?.find { it.id == id }
 
     /**
-     * The place a detected beacon announces. Matching is by the place's optional
-     * beaconMinor, never its ID: a place with no beaconMinor is never matched.
+     * The place a detected beacon announces: the one whose own beaconMajor and
+     * beaconMinor (v5) both match. Places without a beacon never match, and a
+     * beacon's Major says nothing about its location.
      */
-    fun getLandmarkByBeaconMinor(minor: Int, major: Int? = null): Landmark? =
-        data?.landmarks?.find { landmark ->
-            landmark.beaconMinor == minor && (major == null ||
-                (landmark.beaconMajor ?: getLocations().find { it.id == landmark.location }?.beaconMajorCode) == major)
-        }
+    fun getLandmarkByBeacon(major: Int, minor: Int): Landmark? =
+        data?.landmarks?.find { it.beaconMajor == major && it.beaconMinor == minor }
 
     fun getTrails(): List<Trail> = data?.trails ?: emptyList()
 
@@ -98,24 +96,14 @@ class TrailRepository @Inject constructor(
             listOfNotNull(trail.start, trail.end).map { Coordinates(it.latitude, it.longitude) }
     }
 
-    fun getBeaconRegions(): List<BeaconRegion> {
-        val beacons = getLandmarks().filter { it.beaconMinor != null }
-        val beaconRegions = beacons.flatMap { beacon ->
+    /** One region per beacon and advertised UUID (iBeacon and AltBeacon frames can differ). */
+    fun getBeaconRegions(): List<BeaconRegion> =
+        getLandmarks().flatMap { beacon ->
             val major = beacon.beaconMajor ?: return@flatMap emptyList()
-            listOfNotNull(beacon.iBeaconUUID, beacon.altBeaconUUID).map { uuid ->
-                BeaconRegion(uuid, major, beacon.beaconMinor)
-            }
+            val minor = beacon.beaconMinor ?: return@flatMap emptyList()
+            listOfNotNull(beacon.iBeaconUUID, beacon.altBeaconUUID).distinct()
+                .map { uuid -> BeaconRegion(uuid, major, minor) }
         }
-        val legacyBeacons = beacons.filter { it.iBeaconUUID == null && it.altBeaconUUID == null }
-        val legacyRegions = getLocations().flatMap { location ->
-            val uuids = listOfNotNull(location.iBeaconUUID, location.altBeaconUUID)
-            val majors = legacyBeacons.filter { it.location == location.id }.mapNotNull { it.beaconMajor }
-            majors.ifEmpty { listOfNotNull(location.beaconMajorCode) }.flatMap { major ->
-                uuids.map { uuid -> BeaconRegion(uuid, major) }
-            }
-        }
-        return (beaconRegions + legacyRegions).distinct()
-    }
 
     private companion object {
         const val IMAGE_BASE_URL = "https://trails.warringtoneac.org/"

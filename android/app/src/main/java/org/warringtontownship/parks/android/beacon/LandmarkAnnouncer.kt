@@ -54,7 +54,7 @@ class LandmarkAnnouncer @Inject constructor(
                     return@collect
                 }
                 if (!gate.shouldAnnounce(closest.minorCode, closest.distance)) return@collect
-                val landmark = trailRepository.getLandmarkByBeaconMinor(closest.minorCode, closest.majorCode)
+                val landmark = trailRepository.getLandmarkByBeacon(closest.majorCode, closest.minorCode)
                 if (landmark == null) {
                     Log.w("LandmarkAnnouncer", "No landmark for minor ${closest.minorCode}")
                     return@collect

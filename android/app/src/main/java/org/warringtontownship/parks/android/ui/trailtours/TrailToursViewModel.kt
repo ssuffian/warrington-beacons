@@ -101,10 +101,10 @@ class TrailToursViewModel @Inject constructor(
         const val SCAN_CONSUMER = "trail_tour"
     }
 
-    /** The place broadcast by the closest beacon, matched by beaconMinor; null if none. */
+    /** The place broadcast by the closest beacon, matched by beaconMajor and beaconMinor; null if none. */
     fun getClosestBeaconLandmarkId(): String? =
         beaconScanner.detectedBeacons.value.firstOrNull()
-            ?.let { trailRepository.getLandmarkByBeaconMinor(it.minorCode, it.majorCode)?.id }
+            ?.let { trailRepository.getLandmarkByBeacon(it.majorCode, it.minorCode)?.id }
     fun getTrailById(id: String): Trail? = trailRepository.getTrailById(id)
     fun getLandmarkById(id: String): Landmark? = trailRepository.getLandmarkById(id)
     fun getBoundsForTrail(trailId: String): List<Coordinates> = trailRepository.getBoundsForTrail(trailId)

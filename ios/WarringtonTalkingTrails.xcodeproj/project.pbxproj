@@ -63,7 +63,6 @@
 		73EA752A24449F650018F148 /* Landmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73EA752824449F650018F148 /* Landmark.swift */; };
 		73EA752D2444A46D0018F148 /* ImageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73EA752C2444A46D0018F148 /* ImageStore.swift */; };
 		84B7B3F02522693700C7F1F7 /* NamedPolyline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84B7B3EF2522693700C7F1F7 /* NamedPolyline.swift */; };
-		84FBA5D42512A4F300352DAD /* Site.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84FBA5D32512A4F300352DAD /* Site.swift */; };
 		F633E51B24DA5B59002D063B /* BeaconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F633E51A24DA5B58002D063B /* BeaconView.swift */; };
 /* End PBXBuildFile section */
 
@@ -148,7 +147,6 @@
 		73EA752C2444A46D0018F148 /* ImageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageStore.swift; sourceTree = "<group>"; };
 		8428D7852C7D274200ECF97C /* warrington-township-pa.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "warrington-township-pa.jpg"; sourceTree = "<group>"; };
 		84B7B3EF2522693700C7F1F7 /* NamedPolyline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NamedPolyline.swift; sourceTree = "<group>"; };
-		84FBA5D32512A4F300352DAD /* Site.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Site.swift; sourceTree = "<group>"; };
 		F633E51A24DA5B58002D063B /* BeaconView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -274,7 +272,6 @@
 				73EA752C2444A46D0018F148 /* ImageStore.swift */,
 				73EA752824449F650018F148 /* Landmark.swift */,
 				7300FCA5249C07410088B619 /* WarringtonTalkingTrailsData.swift */,
-				84FBA5D32512A4F300352DAD /* Site.swift */,
 				73EA75182440B1E70018F148 /* Trail.swift */,
 			);
 			path = Model;
@@ -503,7 +500,6 @@
 				732F4A2424913111005F6DD7 /* NotificationService.swift in Sources */,
 				7396C57B243B636F002BD3CC /* TrailTourView.swift in Sources */,
 				7396C577243B628E002BD3CC /* TrailListView.swift in Sources */,
-				84FBA5D42512A4F300352DAD /* Site.swift in Sources */,
 				7396C579243B6349002BD3CC /* LandmarkRowView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -5,7 +5,7 @@ import org.junit.Test
 
 class BeaconMergeTest {
 
-    private fun beacon(minor: Int, distance: Double) = DetectedBeacon(minor, distance)
+    private fun beacon(minor: Int, distance: Double) = DetectedBeacon(17, minor, distance)
 
     @Test
     fun `an empty cycle for one region does not clear the other region`() {
