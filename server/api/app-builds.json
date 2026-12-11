@@ -13,8 +13,8 @@
     },
     "android": {
       "appId": "org.warringtontownship.talkingtrails",
-      "version": "2026.12.9.1",
-      "build": "19",
+      "version": "2026.12.11",
+      "build": "20",
       "apiVersion": "v5",
       "status": "readyForUpload",
       "data": "https://trails.warringtoneac.org/api/v5/trails.json",
@@ -22,6 +22,16 @@
     }
   },
   "history": [
+    {
+      "appId": "org.warringtontownship.talkingtrails",
+      "version": "2026.12.9.1",
+      "build": "19",
+      "apiVersion": "v5",
+      "status": "previousBuild",
+      "data": "https://trails.warringtoneac.org/api/v5/trails.json",
+      "kml": "https://trails.warringtoneac.org/api/v5/talking-trails.kml",
+      "platform": "android"
+    },
     {
       "appId": "org.warringtontownship.talkingtrails",
       "version": "2026.12.9",
