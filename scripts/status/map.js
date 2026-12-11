@@ -1,7 +1,12 @@
 // Map view for the status page: trail routes and places from the served KML,
 // with names, beacon details and tour stops from the live master Sheet.
 
-const mapView = { map: null, layer: null, kml: null, ready: null, trail: "" };
+const mapView = { map: null, layer: null, kml: null, ready: null, trail: "", hidden: new Set(), markers: new Map() };
+const PLACE_TYPES = [
+  { key: "beacon", color: "#1b7a52", label: "In the app, with a beacon" },
+  { key: "place", color: "#2a62b8", label: "In the app, no beacon" },
+  { key: "off", color: "#7d8a84", label: "Not in the app" },
+];
 const TRAIL_COLORS = ["#1b7a52", "#c0571b", "#2a62b8", "#9b3fa8", "#b8901b", "#1b8c96", "#b83a5a", "#5c6b1b"];
 
 const canonicalTrailId = value =>
@@ -69,8 +74,16 @@ function trailColor(trailId, trails) {
 }
 
 function placeStyle(row) {
-  if (!row || row["App Inclusion"] !== "Active") return { color: "#7d8a84", label: "Not in the app (Draft, Retired or no Sheet row)" };
-  return row.Minor ? { color: "#1b7a52", label: "In the app, with a beacon" } : { color: "#2a62b8", label: "In the app, no beacon" };
+  const key = !row || row["App Inclusion"] !== "Active" ? "off" : row.Minor ? "beacon" : "place";
+  return PLACE_TYPES.find(type => type.key === key);
+}
+
+function showOnMap(recordKey) {
+  const marker = mapView.markers.get(recordKey);
+  if (!marker) return;
+  mapView.map.setView(marker.getLatLng(), Math.max(mapView.map.getZoom(), 17));
+  marker.openPopup();
+  document.querySelector("#trail-map").scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 function placePopup(recordKey, point, row) {
@@ -137,6 +150,16 @@ function drawMap(fit) {
 
   const layer = mapView.layer;
   layer.clearLayers();
+  mapView.markers.clear();
+  // Trail names each place belongs to, from Stop Content and trail start/end points.
+  const trailName = id => trails.find(trail => canonicalTrailId(trail.id) === id)?.name || id;
+  const memberships = new Map();
+  const addMembership = (key, id) => key && id && memberships.set(key, new Set([...(memberships.get(key) ?? []), trailName(id)]));
+  for (const row of sheetRecords("Stop Content")) addMembership(row["KML recordKey"], canonicalTrailId(row["Trail ID"]));
+  for (const trail of trails) {
+    addMembership(trail["Start recordKey"], canonicalTrailId(trail.id));
+    addMembership(trail["End recordKey"], canonicalTrailId(trail.id));
+  }
   const focus = mapView.trail;
   const bounds = [];
   for (const route of routes) {
@@ -153,6 +176,7 @@ function drawMap(fit) {
   const stopsList = document.querySelector("#map-stops");
   stopsList.replaceChildren();
   const stopKeys = new Set();
+  const stopLabels = new Map();
   if (focus) {
     const trail = trails.find(t => canonicalTrailId(t.id) === focus);
     const color = trailColor(focus, trails);
@@ -167,6 +191,7 @@ function drawMap(fit) {
     ];
     for (const entry of entries) {
       stopKeys.add(entry.key);
+      stopLabels.set(entry.key, entry.label);
       const point = points.get(entry.key);
       const item = document.createElement("li");
       const badge = document.createElement("span"); badge.className = "stop-icon"; badge.style.background = color; badge.textContent = entry.label;
@@ -182,7 +207,8 @@ function drawMap(fit) {
       const marker = L.marker(point.position, { icon: numberedIcon(entry.label, color), zIndexOffset: 1000 })
         .bindPopup(() => placePopup(entry.key, point, places.get(entry.key)));
       layer.addLayer(marker);
-      item.addEventListener("click", () => { mapView.map.setView(point.position, Math.max(mapView.map.getZoom(), 17)); marker.openPopup(); });
+      mapView.markers.set(entry.key, marker);
+      item.addEventListener("click", () => showOnMap(entry.key));
     }
     document.querySelector("#map-trail-note").textContent = trail?.trailDistanceDescription || "";
   } else {
@@ -190,20 +216,98 @@ function drawMap(fit) {
   }
   document.querySelector("#map-stops-panel").hidden = !focus;
 
+  // With a trail selected, the legend, counts and table cover that trail's points.
+  const inScope = recordKey => !focus || stopKeys.has(recordKey);
+  const counts = Object.fromEntries(PLACE_TYPES.map(type => [type.key, 0]));
+  const shown = [];
   for (const [recordKey, point] of points) {
-    if (stopKeys.has(recordKey)) continue;
     const row = places.get(recordKey);
     const style = placeStyle(row);
+    if (inScope(recordKey)) counts[style.key]++;
+    if (mapView.hidden.has(style.key)) continue;
+    if (inScope(recordKey)) shown.push({ recordKey, point, row, style });
+    if (stopKeys.has(recordKey)) continue;
     const marker = L.circleMarker(point.position, {
       radius: 6, color: "white", weight: 1.5, fillColor: style.color, fillOpacity: focus ? 0.35 : 0.95,
     }).bindPopup(() => placePopup(recordKey, point, row));
     layer.addLayer(marker);
+    mapView.markers.set(recordKey, marker);
     if (!focus) bounds.push(point.position);
   }
   if (!focus) for (const route of routes) bounds.push(...route.line);
 
-  const counts = trails.length ? `${trails.length} trails · ` : "";
+  renderMapLegend(counts, focus);
+  renderMapTable(shown, stopLabels, memberships, focus);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
   document.querySelector("#map-status").textContent =
-    `${counts}${points.size} map points · Sheet loaded at ${sheetView.loadedAt?.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) ?? "—"}`;
+    `${focus ? "" : `${trails.length} trails · `}${shown.length} of ${total} points shown · Sheet loaded at ` +
+    (sheetView.loadedAt?.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) ?? "—");
   if (fit && bounds.length) mapView.map.fitBounds(bounds, { padding: [24, 24], maxZoom: 18 });
+}
+
+function renderMapLegend(counts, focus) {
+  const legend = document.querySelector("#map-legend");
+  const buttons = PLACE_TYPES.map(type => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(!mapView.hidden.has(type.key)));
+    const swatch = document.createElement("i"); swatch.style.background = type.color;
+    const label = document.createElement("span"); label.textContent = type.label;
+    const count = document.createElement("b"); count.textContent = counts[type.key];
+    button.append(swatch, label, count);
+    button.title = mapView.hidden.has(type.key) ? "Show these points" : "Hide these points";
+    button.addEventListener("click", () => {
+      if (mapView.hidden.has(type.key)) mapView.hidden.delete(type.key);
+      else mapView.hidden.add(type.key);
+      drawMap(false);
+    });
+    return button;
+  });
+  const key = document.createElement("span");
+  key.className = "stop-legend";
+  key.innerHTML = '<i class="stop-key">1</i>';
+  key.append(focus ? "Tour stop (S start, E end)" : "Choose a trail to number its stops");
+  legend.replaceChildren(...buttons, key);
+}
+
+function renderMapTable(shown, stopLabels, memberships, focus) {
+  const order = label => label === "S" ? -1 : label === "E" ? Infinity : Number(label);
+  shown.sort(focus
+    ? (a, b) => order(stopLabels.get(a.recordKey)) - order(stopLabels.get(b.recordKey))
+    // Rows without a location sort last.
+    : (a, b) => (!a.row?.location - !b.row?.location) ||
+      (a.row?.location ?? "").localeCompare(b.row?.location ?? "") ||
+      (a.row?.name || a.point.name).localeCompare(b.row?.name || b.point.name));
+  const headers = [...(focus ? ["Stop"] : []), "Name", "Type", "Location", "Beacon", "Hardware", "Trails", "Record"];
+  const head = document.createElement("tr");
+  for (const label of headers) {
+    const th = document.createElement("th"); th.scope = "col"; th.textContent = label; head.append(th);
+  }
+  const table = document.querySelector("#map-table");
+  table.querySelector("thead").replaceChildren(head);
+  table.querySelector("tbody").replaceChildren(...shown.map(({ recordKey, point, row, style }) => {
+    const tr = document.createElement("tr");
+    const cells = [
+      ...(focus ? [stopLabels.get(recordKey) ?? ""] : []),
+      row?.name || point.name || recordKey,
+      style.label,
+      row?.location ?? "",
+      row?.Minor ? (row.Major ? `Major ${row.Major} · Minor ${row.Minor}` : `Minor ${row.Minor} (no Major)`) : "",
+      row?.Status ?? "",
+      [...(memberships.get(recordKey) ?? [])].join(", "),
+      recordKey,
+    ];
+    cells.forEach((value, index) => {
+      const td = document.createElement("td");
+      if (index === (focus ? 1 : 0)) {
+        const button = document.createElement("button");
+        button.type = "button"; button.className = "link-button"; button.textContent = value;
+        button.addEventListener("click", () => showOnMap(recordKey));
+        td.append(button);
+      } else td.textContent = value;
+      tr.append(td);
+    });
+    return tr;
+  }));
+  document.querySelector("#map-table-empty").hidden = shown.length > 0;
 }

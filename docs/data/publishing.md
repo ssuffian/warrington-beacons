@@ -60,7 +60,10 @@ version and API pin), **Map** and **Sheet**.
   shows its Sheet row (name, beacon, status, description, image, row link).
   Choosing a trail highlights its route, numbers its tour stops in Stop Order
   from Stop Content, adds its start and end flags, and lists the stops with
-  their directions.
+  their directions. The legend buttons show how many points of each type are
+  in view and hide or show them. The **Places** table below the map lists the
+  points shown (name, type, location, beacon, hardware status, trails and
+  recordKey); clicking a name opens it on the map.
 - **Sheet** is a read-only, searchable copy of every live Sheet tab. Row
   numbers open that row in Google Sheets.
 

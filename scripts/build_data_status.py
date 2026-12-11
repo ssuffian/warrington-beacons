@@ -270,7 +270,10 @@ def build(password=None):
         <p id="map-status" role="status"></p>
         <div class="map-layout"><div id="trail-map" aria-label="Trail map"></div>
           <aside id="map-stops-panel" hidden><h3>Tour stops</h3><p id="map-trail-note"></p><ol id="map-stops"></ol></aside></div>
-        <div class="map-legend"><span><i style="background:#1b7a52"></i>In the app, with a beacon</span><span><i style="background:#2a62b8"></i>In the app, no beacon</span><span><i style="background:#7d8a84"></i>Not in the app</span><span><i class="stop-key">1</i>Tour stop (choose a trail)</span></div>
+        <div class="map-legend" id="map-legend" aria-label="Show or hide point types"></div>
+        <h3 class="map-table-title">Places</h3>
+        <div class="sheet-scroll"><table id="map-table"><thead></thead><tbody></tbody></table></div>
+        <p id="map-table-empty" class="sheet-note" hidden>No points match. Turn a point type back on in the legend.</p>
       </section>
       <section class="panel" id="sheet" data-tabs="{sheet_tabs}">
         <div class="card-head"><h2>Master Sheet</h2><button id="sheet-refresh" type="button">Refresh</button></div>
