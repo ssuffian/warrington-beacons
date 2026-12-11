@@ -36,8 +36,9 @@ jobs:
     env:
       BASE_BRANCH: ${{ github.event.repository.default_branch }}
       API_VERSION: ${{ inputs.api_version || 'v5' }}
-      OUTPUT: ${{ runner.temp }}/warrington-master-validation
     steps:
+      # The runner context is unavailable in job-level env, so set it here.
+      - run: echo "OUTPUT=$RUNNER_TEMP/warrington-master-validation" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -63,7 +64,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: publishing-validation
-          path: ${{ env.OUTPUT }}/report.json
+          path: ${{ runner.temp }}/warrington-master-validation/report.json
           if-no-files-found: ignore
           retention-days: 30
       - name: Publish changed data
