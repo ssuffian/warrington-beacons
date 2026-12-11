@@ -13,6 +13,7 @@ in [publishing trail data](../docs/data/publishing.md).
 | `fetch_master_sheet.py` | Download a Sheet snapshot |
 | `check_trail_data.py` | Validate one API major (v5 by default) from the live Sheet or a saved snapshot; used by Publish trail data |
 | `build_data_status.py` | Build the password-prompted status page at `/status/`, including its Map (`status/map.js`) and read-only Sheet (`status/sheet.js`) tabs |
+| `sheet_links_stale.py` | Tell Publish trail data whether the status page's Sheet tab IDs are outdated |
 | `build_publishing_attempt.py` | Summarize the latest Publish trail data run for the status page |
 | `validate_api_contract.py` | Validate versioned data and legacy aliases against published contracts |
 | `validate_app_builds.py` | Check mobile package IDs, versions, builds and API pins against the ledger |

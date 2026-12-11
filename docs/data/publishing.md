@@ -65,9 +65,10 @@ version and API pin), **Map** and **Sheet**.
   numbers open that row in Google Sheets.
 
 Row links use each tab's Google Sheets ID, which the page looks up when it is
-built. Re-uploading the workbook gives every tab a new ID, so links to Sheet
-rows (here and in Live validation) are correct again after the next deploy.
-Run **Deploy server files to Pages** after a re-upload to refresh them at once.
+built. Re-uploading the workbook gives every tab a new ID. Each Publish trail
+data run compares the live IDs with the deployed page's
+(`scripts/sheet_links_stale.py`) and starts a deploy when they differ, so row
+links recover within about 15 minutes of a re-upload.
 
 **App update needed** means the Sheet holds data the current schema cannot
 represent. Editors see "This change requires an app update so contact the
