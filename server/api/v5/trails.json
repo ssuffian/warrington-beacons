@@ -455,7 +455,7 @@
     {
       "altBeaconUUID": "00112233-4455-6677-8899-aabbccddeeff",
       "beaconMajor": 17,
-      "beaconMinor": 2006,
+      "beaconMinor": 1016,
       "category": "PointOfInterest",
       "coordinates": {
         "latitude": 40.2484913202404,
