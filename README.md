@@ -15,10 +15,9 @@ arrival alerts. The static website and versioned app data are hosted at
 | iOS development | [iOS guide](ios/README.md) |
 | iOS archive, signing and App Store upload | [iOS release workflow](ios/APP_STORE_RELEASE.md) |
 | iOS store graphics, metadata and screenshots | [App Store assets](ios/AppStoreAssets/README.md) |
-| Edit trail content, import KML, prepare a data release | [Master Sheet workflow](docs/data/master-sheet.md) |
+| Edit trail content and import KML | [Master Sheet workflow](docs/data/master-sheet.md) |
 | Register a beacon for a sign | [Spreadsheet guide](docs/data/adding-a-beacon.md) |
-| Check the live Sheet daily and report failures | [Daily data check](docs/data/daily-data-check.md) |
-| Read-only data review website | [Admin preview](docs/data/admin-preview.md) |
+| How Sheet edits publish, the GitHub Actions and the status page | [Publishing trail data](docs/data/publishing.md) |
 | Website and hosting | [Server guide](server/README.md) |
 | Local PDFs, workbooks, videos and audit exports | [Generated files](outputs/README.md) |
 | Earlier design decisions and handoff reviews | [Historical notes](docs/history/README.md) |
@@ -32,7 +31,7 @@ server/                  Deployable website, images, KML and versioned API snaps
 scripts/                 Data import, generation, validation and regression checks
   fixtures/              Committed test inputs
 docs/                    Shared workflows and historical reference
-  data/                  Current Sheet/KML and admin-preview guides
+  data/                  Current Sheet, KML and publishing guides
   history/               Earlier reports, plans, specs and migration notes
 data/                    Local source imports; not served app data
 outputs/                 Local generated deliverables; one plural output directory
@@ -61,7 +60,9 @@ the live Sheet. **Publish trail data** checks the Sheet every 15 minutes and
 commits any passing change to `main`, so each published snapshot is in Git
 history. **Protect published API contracts** checks schema changes and app
 pins. **Deploy server files to Pages** serves the committed snapshot.
-See the [data workflow](docs/data/master-sheet.md) for commands and ownership rules.
+See [publishing trail data](docs/data/publishing.md) for the workflows and
+status page, and the [data workflow](docs/data/master-sheet.md) for commands and
+ownership rules.
 
 ## Validation
 

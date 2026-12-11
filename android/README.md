@@ -1,10 +1,5 @@
 # Warrington Talking Trails (Android)
 
-## TODOs
-
-* Test on the actual trail
-* Deploy internal testing build to Play Store
-
 ## Overview
 
 This app uses data files and images currently hosted at
@@ -12,19 +7,18 @@ https://trails.warringtoneac.org/
 (GitHub Pages, deployed from the `server/` folder at the root of
 this repo — see the top-level README for details)
 
-The app pins API contract v3 and loads `api/v3/trails.json` plus
-`api/v3/talking-trails.kml` from the hosted files. The JSON includes
-the trail geometry, landmarks, and
-locations for both Lions Pride Park and the US202 to Bradford Dam
-trail.
+The app pins API contract v5 (`TrailsApiService.VERSION`) and loads
+`api/v5/trails.json` plus `api/v5/talking-trails.kml` from the hosted files.
+The JSON includes the trail geometry, landmarks, beacon identifiers and
+locations. Sheet edits that pass validation publish to these files
+automatically; see [publishing trail data](../docs/data/publishing.md).
 
 There are physical beacons installed along the trail.
 They are Radius Network E4 models, that take 4 AA batteries,
 and can broadcast both iBeacon (iOS) and AltBeacon (Android)
-signals.  They are configured to use a UUID and Major Code
-specific to the app and trail, and the Minor Code for each
-beacon identifies which Landmark it is for.  The data file
-above includes those codes.
+signals.  Each beacon's UUIDs, Major and Minor are recorded on its
+Beacons row in the master Sheet and published on its landmark in the
+data file.
 
 In the original Lions Pride Park the beacons could be fairly
 close together and it was common to read multiple ones and
@@ -167,11 +161,16 @@ is prepared for a separate new **Warrington Talking Trails** listing using
 ## Current Play release artifact
 
 The current signed bundle is always kept at
-`app/build/outputs/bundle/release/app-release.aab`. For API v3 it is version
-code `17`, version name `2026.11.11`, prepared for the new township listing
-`org.warringtontownship.talkingtrails`. The namespace and source packages remain
+`app/build/outputs/bundle/release/app-release.aab`. Its version code, version
+name and API pin are `currentBuilds.android` in
+[`server/api/app-builds.json`](../server/api/app-builds.json): version code
+`20`, version name `2026.12.11`, API v5, for the township listing
+`org.warringtontownship.talkingtrails`. Play rejects a version code it has seen
+before, even from a discarded upload; bump `versionCode` and rebuild. The namespace and source packages remain
 `org.warringtontownship.parks.android`; the application ID controls the Play
 listing and installed app identity.
+
+The notes below record earlier builds' behavior changes.
 
 Build 17 preserves the last announced landmark across brief BLE dropouts.
 The same landmark rearms only after a full minute of continuous absence, then
@@ -233,10 +232,9 @@ for Kotlin/Java crash reports.
 ## Beacon Programming
 
 For Sheet registration, see
-[Register a beacon in the spreadsheet](../docs/data/adding-a-beacon.md). Copy each protocol's
-UUID from the approved Locations row: Lions Pride's current iBeacon and
-AltBeacon UUIDs differ, so the older "configure it the same" instruction below
-does not apply to its UUIDs.
+[Register a beacon in the spreadsheet](../docs/data/adding-a-beacon.md). Program
+each frame with the UUID on the beacon's Beacons row: `iBeacon UUID` for slot 1
+and `AltBeacon UUID` for slot 2. They can differ (Lions Pride's do).
 
 You can Google for the RadBeacon E4 user manual, currently:
 https://support.radiusnetworks.com/hc/en-us/articles/360021233051-RadBeacon-E4-User-Guide
@@ -253,17 +251,12 @@ Select the one to work with.  Change the key to the Lions Pride key using
 the control at the top of the screen (not the drop-down in the middle)
 and save.
 
-Then select slot 1 and set it to iBeacon and put in the UUID and
-Major code for the trail and the Minor code corresponding to which
-Landmark it should be.  Save and select slot 2 and set it for
-AltBeacon and configure it the same.  Save and set the name of the
-beacon to indicate the trail and landmark and save.
+Then select slot 1 and set it to iBeacon with the row's iBeacon UUID,
+Major and Minor.  Save and select slot 2 and set it for AltBeacon with
+the row's AltBeacon UUID and the same Major and Minor.  Save and set the
+name of the beacon to indicate the trail and landmark and save.
 
-Current values:
-* UUID: 035a0617-0875-4cc7-a29c-be0caa8f557c
-* Major code: 17 (Lions Pride) 20 (US202 to Bradford Dam) — both major
-  codes are live in this one app at the same time (it ranges a
-  beacon region per location and merges the results), rather than
-  one major code per separate app as before
-* Minor code: see `beaconMinor` on the matching entry in the `landmarks`
-  array of the data file (places without `beaconMinor` have no beacon)
+Values come from the beacon's Beacons row in the master Sheet (published as
+`iBeaconUUID`, `altBeaconUUID`, `beaconMajor` and `beaconMinor` on the landmark
+in `api/v5/trails.json`). Majors can differ within a park. Minors are unique
+across the app. Places without `beaconMinor` have no beacon.

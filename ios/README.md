@@ -1,10 +1,12 @@
 # Warrington Talking Trails (iOS)
 
 This target covers Lions Pride Park and the US-202 to Bradford Dam Trail. It is
-configured as version 2.0.1 of the existing Lions Pride Park App Store listing
+an update to the existing Lions Pride Park App Store listing
 with bundle ID `org.warringtontownship.lionspride` and Warrington Township team
-`ZA7MADZY65`. See [APP_STORE_RELEASE.md](APP_STORE_RELEASE.md) for the listing
-copy and submission checklist.
+`ZA7MADZY65`. The current version and build are in the
+[build ledger](../server/api/app-builds.json). See
+[APP_STORE_RELEASE.md](APP_STORE_RELEASE.md) for the listing copy and
+command-line upload workflow.
 
 [Design board](https://miro.com/app/board/o9J_kwUBUpw=/)
 
@@ -16,13 +18,15 @@ copy and submission checklist.
 
 --
 
-[Versioned JSON Data](https://trails.warringtoneac.org/api/v4/trails.json) and
-[KML routes](https://trails.warringtoneac.org/api/v4/talking-trails.kml). The
-app is pinned to API contract v3; `base_url_string` in
+[Versioned JSON Data](https://trails.warringtoneac.org/api/v5/trails.json) and
+[KML routes](https://trails.warringtoneac.org/api/v5/talking-trails.kml). The
+app is pinned to API contract v5 (`API_MAJOR_VERSION` in
+`WarringtonTalkingTrails/Service/Utils.swift`); `base_url_string` in
 `WarringtonTalkingTrails/Info.plist` supplies the host.
 
-[Google Sheet for updating data](https://docs.google.com/spreadsheets/d/1zaS5Gm6D1ukShIyJ1eN_7_A6c8kUTmqMx9ZZDJn6EvY)
+[Master Sheet for updating data](https://docs.google.com/spreadsheets/d/1Pl3uBhqcJbEpxifa4ko2-RpFK4rOT44P/edit);
+edits publish automatically (see [publishing trail data](../docs/data/publishing.md)).
 
-[Backend Data Repo](https://github.com/chariotsolutions/lionspride-backend-data)
-
-[Android Repo](https://github.com/chariotsolutions/lionspride-android)
+Original 2020 repositories, no longer used:
+[backend data](https://github.com/chariotsolutions/lionspride-backend-data),
+[Android](https://github.com/chariotsolutions/lionspride-android).

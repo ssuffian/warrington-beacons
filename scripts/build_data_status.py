@@ -195,6 +195,8 @@ def build(password=None):
     brand = '<a class="brand" href="/"><img src="/site/app-icon.png" width="32" height="32" alt="">Warrington Talking Trails</a>'
     css = (ROOT / "scripts/status/status.css").read_text()
     issues_js = (ROOT / "scripts/status/issues.js").read_text()
+    sheet_js = (ROOT / "scripts/status/sheet.js").read_text()
+    sheet_tabs = escape(json.dumps({"Guide": tab_urls(SHEET_ID)["Beacons"].replace("sheet=Beacons", "sheet=Guide"), **tab_urls(SHEET_ID)}))
     prompt, hidden = "", ""
     if password:
         hidden = " hidden"
@@ -233,7 +235,7 @@ def build(password=None):
       <div><span>Published data API</span><strong>{api_version}</strong></div>
     </div>
     <div class="workspace">
-      <nav aria-label="Dashboard views"><a href="#live-check">Live validation</a><a href="#attempt">Publishing history</a><a href="#release">Release details</a></nav>
+      <nav aria-label="Dashboard views"><a href="#live-check">Live validation</a><a href="#attempt">Publishing history</a><a href="#release">Release details</a><a href="#sheet">Sheet</a></nav>
       <div class="views">
       <section id="live-check" class="panel validation" data-tabs="{live_tabs}">
         <div class="card-head"><h2>Live Sheet validation</h2><button id="check-again" type="button" hidden>Check again</button></div>
@@ -254,12 +256,21 @@ def build(password=None):
       <div><dt>Published</dt><dd>{updated}</dd></div></dl></div>{public_apps}
       <details class="history published"><summary>Latest published changes</summary>{changes}</details>
     </section>
+      <section class="panel" id="sheet" data-tabs="{sheet_tabs}">
+        <div class="card-head"><h2>Master Sheet</h2><button id="sheet-refresh" type="button">Refresh</button></div>
+        <p class="sheet-note">A read-only copy of the live Sheet. Row numbers open that row in Google Sheets for editing.</p>
+        <div class="sheet-controls"><div id="sheet-tabs" class="sheet-tabs" aria-label="Sheet tabs"></div>
+          <input id="sheet-search" type="search" placeholder="Search this tab" aria-label="Search this tab"></div>
+        <p id="sheet-status" role="status"></p>
+        <div class="sheet-scroll" tabindex="0" aria-label="Sheet rows"><table id="sheet-table"><thead></thead><tbody></tbody></table></div>
+      </section>
       </div>
     </div>
   </main>
   <script type="module">
     const APP_UPDATE_REQUIRED = {json.dumps(APP_UPDATE_REQUIRED)};
     {issues_js}
+    {sheet_js}
     async function sha256Hex(bytes) {{
       const hash = await crypto.subtle.digest("SHA-256", bytes);
       return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -311,6 +322,7 @@ def build(password=None):
         if (active) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
       }}
+      if (selected.hash === "#sheet") ensureSheetLoaded();
     }}
     navigation.addEventListener("click", event => {{
       const link = event.target.closest("a");
@@ -319,6 +331,8 @@ def build(password=None):
       if (location.hash !== link.hash) history.pushState(null, "", link.hash);
       selectView();
     }});
+    document.querySelector("#sheet-refresh").addEventListener("click", loadSheet);
+    document.querySelector("#sheet-search").addEventListener("input", () => {{ if (sheetView.loadedAt) renderSheet(); }});
     window.addEventListener("hashchange", selectView);
     window.addEventListener("popstate", selectView);
     selectView();
