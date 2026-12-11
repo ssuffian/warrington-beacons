@@ -52,8 +52,9 @@ Actions secret. The prompt only hides the page; the HTML is public.
 
 The views are **Live validation** (errors with links to Sheet rows, and the
 pending changes), **Publishing history** (the last run, its report and a link
-to it) and **Release details** (published API and date, and each store app's
-version and API pin).
+to it), **Release details** (published API and date, and each store app's
+version and API pin) and **Sheet** (a read-only, searchable copy of every live
+Sheet tab; row numbers open that row in Google Sheets).
 
 **App update needed** means the Sheet holds data the current schema cannot
 represent. Editors see "This change requires an app update so contact the

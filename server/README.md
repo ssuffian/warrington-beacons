@@ -75,19 +75,11 @@ The master Sheet may store either an existing relative image path or the full
 Google Sheets makes them clickable. The JSON generator validates the hosted
 file and emits a relative path so already-installed app builds remain compatible.
 
-## Read-only admin preview
+## Status page
 
-`admin/index.html` adds `/admin/` to this same static server. It shows KML shapes
-and points alongside the public Drive workbook, with clickable point text,
-hardware status, optional trail stops, current-app comparisons and grouped
-review issues. No login or write access is required. Remote edits are made via
-the external sheet/Earth links; refresh never deploys changes to the app.
-
-The page supports live XLSX/XLSM reads, CSV fallback and browser-only local-file
-preview. Source freshness and suggested-versus-confirmed links are explicit.
-See [admin preview setup and tests](../docs/data/admin-preview.md). No hosting
-configuration was changed; deploy this `server/` directory through the existing
-hosting setup when ready.
+`/status/` is generated on each Pages deploy by `scripts/build_data_status.py`.
+It validates the live Sheet, shows publishing runs and releases, and has a
+read-only **Sheet** tab. See [publishing trail data](../docs/data/publishing.md#status-page).
 
 ## Google Earth route geometry
 

@@ -18,7 +18,6 @@ arrival alerts. The static website and versioned app data are hosted at
 | Edit trail content and import KML | [Master Sheet workflow](docs/data/master-sheet.md) |
 | Register a beacon for a sign | [Spreadsheet guide](docs/data/adding-a-beacon.md) |
 | How Sheet edits publish, the GitHub Actions and the status page | [Publishing trail data](docs/data/publishing.md) |
-| Read-only data review website | [Admin preview](docs/data/admin-preview.md) |
 | Website and hosting | [Server guide](server/README.md) |
 | Local PDFs, workbooks, videos and audit exports | [Generated files](outputs/README.md) |
 | Earlier design decisions and handoff reviews | [Historical notes](docs/history/README.md) |
@@ -32,7 +31,7 @@ server/                  Deployable website, images, KML and versioned API snaps
 scripts/                 Data import, generation, validation and regression checks
   fixtures/              Committed test inputs
 docs/                    Shared workflows and historical reference
-  data/                  Current Sheet/KML and admin-preview guides
+  data/                  Current Sheet, KML and publishing guides
   history/               Earlier reports, plans, specs and migration notes
 data/                    Local source imports; not served app data
 outputs/                 Local generated deliverables; one plural output directory
