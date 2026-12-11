@@ -110,3 +110,14 @@ input{font:inherit;min-width:0;border:1px solid #94a59b;border-radius:.4rem;padd
 .map-popup p{margin:0}
 .map-popup img{width:100%;border-radius:.3rem}
 @media(max-width:740px){.map-layout:has(#map-stops-panel:not([hidden])){grid-template-columns:1fr}}
+.map-legend button{display:inline-flex;align-items:center;gap:.4rem;font-size:.8rem;padding:.4rem .65rem}
+.map-legend button[aria-pressed=false]{opacity:.5;text-decoration:line-through}
+.map-legend button b{font-weight:700;color:var(--ink);background:#e7eee5;border-radius:1rem;padding:0 .45rem}
+.map-legend button i{margin:0}
+.stop-legend{display:inline-flex;align-items:center;gap:.35rem}
+.map-table-title{font-size:1rem;margin:1.2rem 0 .5rem}
+#map-table{border-collapse:collapse;font-size:.82rem;min-width:100%}
+#map-table th,#map-table td{padding:.45rem .6rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+#map-table thead th{position:sticky;top:0;background:#e7eee5;z-index:1;white-space:nowrap}
+.link-button{border:0;padding:0;background:none;color:var(--forest);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:.2em;text-align:left}
+.link-button:hover{background:none;color:var(--ink)}
