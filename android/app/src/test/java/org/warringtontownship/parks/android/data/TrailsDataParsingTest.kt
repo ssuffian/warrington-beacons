@@ -15,27 +15,11 @@ class TrailsDataParsingTest {
         Gson().fromJson(File(DATA_FILE).readText(), TrailsData::class.java)
 
     @Test
-    fun `parses all locations with their beacon major codes`() {
-        // The beacons dual-advertise iBeacon and AltBeacon frames, each with its
-        // own per-location UUID (they differ on Lions Pride hardware).
+    fun `parses every location`() {
         assertEquals(
-            mapOf(
-                "lions-pride-park" to ("035a0617-0875-4cc7-a29c-be0caa8f557c" to "00112233-4455-6677-8899-aabbccddeeff"),
-                "us-202" to ("035a0617-0875-4cc7-a29c-be0caa8f557c" to "035a0617-0875-4cc7-a29c-be0caa8f557c"),
-                "upper-nike-park" to ("035a0617-0875-4cc7-a29c-be0caa8f557c" to "035a0617-0875-4cc7-a29c-be0caa8f557c"),
-                "lower-nike-park" to ("035a0617-0875-4cc7-a29c-be0caa8f557c" to "035a0617-0875-4cc7-a29c-be0caa8f557c"),
-                "weisel-preserve" to ("035a0617-0875-4cc7-a29c-be0caa8f557c" to "035a0617-0875-4cc7-a29c-be0caa8f557c"),
-                "mill-creek-park" to ("035a0617-0875-4cc7-a29c-be0caa8f557c" to "035a0617-0875-4cc7-a29c-be0caa8f557c"),
-                "ipw-park" to ("035a0617-0875-4cc7-a29c-be0caa8f557c" to "035a0617-0875-4cc7-a29c-be0caa8f557c"),
-                "emerson-preserve" to ("035a0617-0875-4cc7-a29c-be0caa8f557c" to "035a0617-0875-4cc7-a29c-be0caa8f557c"),
-            ),
-            data.locations.associate { it.id to (it.iBeaconUUID to it.altBeaconUUID) },
-        )
-        assertEquals(
-            mapOf("lions-pride-park" to 17, "us-202" to 20, "upper-nike-park" to 20,
-                "lower-nike-park" to 20, "weisel-preserve" to 20, "mill-creek-park" to 20,
-                "ipw-park" to 20, "emerson-preserve" to 20),
-            data.locations.associate { it.id to it.beaconMajorCode },
+            listOf("lions-pride-park", "us-202", "upper-nike-park", "lower-nike-park",
+                "weisel-preserve", "mill-creek-park", "ipw-park", "emerson-preserve"),
+            data.locations.map { it.id },
         )
         assertTrue(data.locations.all { it.address.isNotBlank() })
     }

@@ -142,13 +142,14 @@ python3 -c "import json; [print(l['location'], l.get('beaconMajor'), l['beaconMi
 
 ### Testing with these values
 
-- **Android (debug builds):** drive fake detections without radio hardware via
-  `FakeBeaconReceiver`, or watch real scans with
-  `adb logcat -s BeaconScanner` (`Region park-beacons-<uuid>-<major>: N ranged` lines).
-- **iOS (debug builds):** `./simulate_beacon.sh` at the repo root, or
-  `xcrun simctl openurl booted "bradfordtrail://fakebeacon?minor=<minor>&distance=2.5"`.
-  Note the simulator injection takes only a minor — majors aren't needed there
-  since minors are unique across parks.
+Both apps match a detection to the place whose `beaconMajor` and `beaconMinor`
+both match. A Major does not identify a location.
+
+- **Android (debug builds):** `android/simulate_beacon.sh 17/1016` fakes a
+  detection without radio hardware; watch real scans with
+  `adb logcat -s BeaconScanner` (`Region park-beacons-<uuid>-<major>-<minor>: N ranged` lines).
+- **iOS (debug builds):** `ios/simulate_beacon.sh 17/1016`, or
+  `xcrun simctl openurl booted "warringtontalkingtrails://fakebeacon?major=17&minor=1016&distance=2.5"`.
 - **Field check:** a BLE scanner app (e.g. nRF Connect) at the park should show
   both advertisement frames with the UUIDs, Major and Minor on the beacon's row;
   absence means dead hardware, not an app bug. If a beacon shows in the scanner

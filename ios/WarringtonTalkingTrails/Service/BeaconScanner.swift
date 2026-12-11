@@ -8,16 +8,23 @@ import CoreLocation
 
 // Plain value type between CoreLocation and the rest of the app, so beacon
 // handling can be exercised without real radio (see FakeBeacon below).
+/// Identifies one physical beacon. In v5 every beacon has its own Major.
+struct BeaconID: Hashable, CustomStringConvertible {
+    let major: Int
+    let minor: Int
+    var description: String { "\(major)/\(minor)" }
+}
+
 struct RangedBeacon: Identifiable {
     let minor: Int
-    let major: Int?
+    let major: Int
     let accuracy: Double          // estimated meters; < 0 means unknown/very far
     let proximityDescription: String
     let timestamp: Date
 
-    var id: Int { minor }
+    var id: BeaconID { BeaconID(major: major, minor: minor) }
 
-    init(minor: Int, major: Int? = nil, accuracy: Double, proximityDescription: String, timestamp: Date = Date()) {
+    init(minor: Int, major: Int, accuracy: Double, proximityDescription: String, timestamp: Date = Date()) {
         self.minor = minor
         self.major = major
         self.accuracy = accuracy
@@ -50,7 +57,7 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
     @Published var locationPermissionDenied = false
 
     // CoreLocation ranges the iBeacon frames configured in the trail data.
-    typealias Region = (uuid: String, major: CLBeaconMajorValue, minor: CLBeaconMinorValue?)
+    typealias Region = (uuid: String, major: CLBeaconMajorValue, minor: CLBeaconMinorValue)
     private var constraints: [CLBeaconIdentityConstraint] = []
 
     // Ranging reports arrive per constraint, so detections are accumulated per
@@ -67,7 +74,7 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
         "\(constraint.uuid.uuidString)-\(constraint.major.map(String.init) ?? "any")-\(constraint.minor.map(String.init) ?? "any")"
     }
 
-    private var lastNearbyBeaconId: Int?
+    private var lastNearbyBeaconId: BeaconID?
 
     // While simulated beacons are active (debug builds), real scan results are
     // ignored so they can't overwrite the fakes.
@@ -76,12 +83,12 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
     // must see a beacon at least this many times before notifying
     private let MIN_SEEN_COUNT = 3
     // number of times a beacon has been seen since the last notification was sent
-    private var beaconSeenCount: [Int: Int] = [:]
+    private var beaconSeenCount: [BeaconID: Int] = [:]
 
     // wait at least this long before notifing the user of a beacon again
     private let MIN_NOTIFICATION_SECONDS: Double = 60
     // last time a notification was sent for a beacon
-    private var lastNotificationCache: [Int: Date] = [:]
+    private var lastNotificationCache: [BeaconID: Date] = [:]
 
     var locationManager: CLLocationManager = CLLocationManager();
     var authorizationStatus: CLAuthorizationStatus = CLAuthorizationStatus.notDetermined
@@ -104,10 +111,7 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
                     print("BeaconScanner: ignoring unparseable uuid \(region.uuid)")
                     return nil
                 }
-                if let minor = region.minor {
-                    return CLBeaconIdentityConstraint(uuid: uuid, major: region.major, minor: minor)
-                }
-                return CLBeaconIdentityConstraint(uuid: uuid, major: region.major)
+                return CLBeaconIdentityConstraint(uuid: uuid, major: region.major, minor: region.minor)
             }))
             if self.scanning {
                 self.constraints.forEach { self.locationManager.stopRangingBeacons(satisfying: $0) }
@@ -158,8 +162,8 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
     }
 
     private func process(_ beacon: RangedBeacon) {
-        guard landmarkService.getLandmarkByBeaconMinor(beacon.minor, major: beacon.major) != nil else { return }
-        let beaconId = beacon.minor
+        let beaconId = beacon.id
+        guard landmarkService.getLandmark(byBeacon: beaconId) != nil else { return }
 
         // increase the seen count
         if let count = beaconSeenCount[beaconId] {
@@ -176,7 +180,7 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
                 if enoughTimeSinceLastNotification(beacon: beacon) {
                     print("\(beaconId) is new")
                     lastNearbyBeaconId = beaconId
-                    UserData.shared.updateLocation(minor: beaconId, major: beacon.major)
+                    UserData.shared.updateLocation(beacon: beaconId)
                     beaconSeenCount.removeAll()  // reset the count
                 }
 
@@ -186,12 +190,12 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
     }
 
     private func notLastNearbyBeacon(_ beacon: RangedBeacon) -> Bool {
-        lastNearbyBeaconId != beacon.minor
+        lastNearbyBeaconId != beacon.id
     }
 
     private func enoughTimeSinceLastNotification(beacon: RangedBeacon) -> Bool {
 
-        let beaconId = beacon.minor
+        let beaconId = beacon.id
 
         if let lastNotification: Date = lastNotificationCache[beaconId] {
             if (beacon.timestamp.timeIntervalSince(lastNotification) < MIN_NOTIFICATION_SECONDS) {
@@ -288,20 +292,20 @@ class BeaconScanner: NSObject, CLLocationManagerDelegate, ObservableObject {
 // The simulator cannot range real iBeacons, so debug builds register the
 // `warringtontalkingtrails://` URL scheme (declared in Info.plist, handled by
 // WarringtonTalkingTrailsApp's .onOpenURL) and fake detections can be driven from the
-// command line — or just use the ./simulate_beacon.sh wrapper at the repo root:
+// command line — or just use the ios/simulate_beacon.sh wrapper:
 //
-//   xcrun simctl openurl booted "warringtontalkingtrails://fakebeacon?minor=7&distance=2.5"
+//   xcrun simctl openurl booted "warringtontalkingtrails://fakebeacon?major=17&minor=1016&distance=2.5"
 //   xcrun simctl openurl booted "warringtontalkingtrails://fakebeacon/clear"
 //
 // Injection bypasses the seen-count/cooldown debouncing on purpose (dev loops
 // shouldn't wait 60s); the debounce logic still governs real radio.
 extension BeaconScanner {
 
-    func injectSimulatedBeacon(minor: Int, accuracy: Double) {
-        print("FakeBeacon: injecting minor=\(minor) accuracy=\(accuracy)")
+    func injectSimulatedBeacon(_ beacon: BeaconID, accuracy: Double) {
+        print("FakeBeacon: injecting \(beacon) accuracy=\(accuracy)")
         simulationActive = true
-        beacons = [RangedBeacon(minor: minor, accuracy: accuracy, proximityDescription: "Simulated")]
-        UserData.shared.updateLocation(minor: minor)
+        beacons = [RangedBeacon(minor: beacon.minor, major: beacon.major, accuracy: accuracy, proximityDescription: "Simulated")]
+        UserData.shared.updateLocation(beacon: beacon)
     }
 
     func clearSimulatedBeacons() {
@@ -320,14 +324,16 @@ enum FakeBeacon {
             return
         }
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        guard let minorString = components?.queryItems?.first(where: { $0.name == "minor" })?.value,
-              let minor = Int(minorString) else {
-            print("FakeBeacon: no valid 'minor' query item in \(url)")
+        func number(_ name: String) -> Int? {
+            components?.queryItems?.first(where: { $0.name == name })?.value.flatMap(Int.init)
+        }
+        guard let major = number("major"), let minor = number("minor") else {
+            print("FakeBeacon: needs 'major' and 'minor' query items in \(url)")
             return
         }
         let distance = components?.queryItems?.first(where: { $0.name == "distance" })?.value
             .flatMap(Double.init) ?? 1.0
-        BeaconScanner.shared.injectSimulatedBeacon(minor: minor, accuracy: distance)
+        BeaconScanner.shared.injectSimulatedBeacon(BeaconID(major: major, minor: minor), accuracy: distance)
     }
 }
 #endif

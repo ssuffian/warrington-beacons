@@ -10,9 +10,6 @@ data class Location(
     val id: String,
     val name: String,
     val address: String,
-    val beaconMajorCode: Int? = null,
-    val iBeaconUUID: String? = null,
-    val altBeaconUUID: String? = null,
 )
 
 data class Coordinates(

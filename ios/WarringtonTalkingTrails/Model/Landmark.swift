@@ -21,6 +21,12 @@ struct Landmark: Hashable, Codable, Identifiable {
     var beaconMajor: Int?
     var iBeaconUUID: String?
     var altBeaconUUID: String?
+
+    /// The beacon that announces this place, when it has one.
+    var beaconID: BeaconID? {
+        guard let major = beaconMajor, let minor = beaconMinor else { return nil }
+        return BeaconID(major: major, minor: minor)
+    }
     var name: String
     var imageName: String
     var imagePath: String?

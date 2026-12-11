@@ -77,9 +77,10 @@ account-ownership history). The file contains three top-level arrays (mapped in
   maps draw them as "Trail start" / "Trail end"; a forward tour begins at the start and
   a reverse tour at the end when present (see `ui/trailtours/TourPlan.kt`).
 
-The app matches a beacon using its UUID, `beaconMajor` and `beaconMinor`.
-Minors are unique across locations. A beacon-free place does not have a Major
-or Minor. Enter both numbers in the Sheet when programming hardware.
+The app matches a detected beacon to the place whose own `beaconMajor` and
+`beaconMinor` both match (`TrailRepository.getLandmarkByBeacon`). A Major says
+nothing about a place's location. The v5 contract also keeps Minors unique
+across the app. A beacon-free place does not have a Major or Minor. Enter both numbers in the Sheet when programming hardware.
 
 Content updates (new landmarks, reworded descriptions, photos) publish
 automatically from the master Sheet when they satisfy the v5 schema; see
@@ -89,10 +90,10 @@ automatically from the master Sheet when they satisfy the v5 schema; see
 
 - Hardware: RadBeacon E4 units at both locations broadcasting **AltBeacon** (Android)
   and **iBeacon** (iOS) frames. The UUIDs, Major and Minor come from the beacon's
-  landmark record. Data without per-beacon UUIDs falls back to the location's.
+  landmark record.
 - `beacon/BeaconScanner.kt` wraps the [AltBeacon Android library]. It's a Hilt
-  `@Singleton` shared by all screens. It ranges each distinct UUID and Major
-  pair from `TrailRepository.getBeaconRegions()` and smooths RSSI with an
+  `@Singleton` shared by all screens. It ranges one region per beacon and
+  advertised UUID (UUID, Major and Minor) from `TrailRepository.getBeaconRegions()` and smooths RSSI with an
   `ArmaRssiFilter`. Beacon detection is available through:
   - `detectedBeacons: List<DetectedBeacon>` — all in-range beacons from every region,
     with distance estimates, sorted nearest first (drives the Settings diagnostic
@@ -172,7 +173,7 @@ BeaconScanner.detectedBeacons ──▶ LandmarkAnnouncer ──▶ Announcement
   — silently, per the auto-advance-is-navigation reasoning above.
 - **Gotcha when faking beacons for manual testing:** the scanner's beacon state is a
   `StateFlow`, which drops a `.value` assignment that's structurally equal to the
-  current value. Faking the *exact* same minor+distance three times in a row (e.g. via
+  current value. Faking the *exact* same beacon and distance three times in a row (e.g. via
   `simulate_beacon.sh`) therefore only reaches `AnnouncementGate` once, not three times —
   vary the distance slightly on each call (`2.0`, `2.01`, `2.02`) to be sure each fake
   reading actually lands.
@@ -294,28 +295,28 @@ notifications, but the map, content, manual tour navigation, and in-app arrival 
 
 Debug builds include a `FakeBeaconReceiver` (in `app/src/debug/`, never compiled into
 release — verified by inspecting the release APK manifest) that injects fake detections
-into `BeaconScanner`, so all beacon-driven behavior works on the emulator, for either
-location's landmark `beaconMinor` values. The `simulate_beacon.sh` script in `android/` wraps it:
+into `BeaconScanner`, so all beacon-driven behavior works on the emulator. A fake beacon
+is a place's `beaconMajor/beaconMinor` from `server/api/v5/trails.json`. The
+`simulate_beacon.sh` script in `android/` wraps it:
 
 ```bash
-./simulate_beacon.sh 7                  # near US202 landmark 7 (1.0 m)
-./simulate_beacon.sh 7 2.5              # ...at 2.5 m
-./simulate_beacon.sh 7:2.5 1002:10      # several beacons at once, even across locations
-./simulate_beacon.sh walk               # auto-walk US202 stops 1..16, 8s each
-./simulate_beacon.sh clear              # out of range of everything
+./simulate_beacon.sh 17/1016                   # near Butterflies (1.0 m)
+./simulate_beacon.sh 17/1016 2.5               # ...at 2.5 m
+./simulate_beacon.sh 17/1016:2.5 6000/6001:10  # several beacons at once
+./simulate_beacon.sh walk green-trail          # walk a trail's beacon stops, 8s each
+./simulate_beacon.sh clear                     # out of range of everything
 ```
 
-Landmark ids: US202 uses 1–16 (trail stops) and 4001 (trailhead); Lions Pride Park uses
-1002–3008. While a simulation is active, real scan results are ignored (otherwise each
+While a simulation is active, real scan results are ignored (otherwise each
 empty scan cycle would overwrite the fakes within a second); `clear` hands control back
 to the radio. Three things to know:
 
 - The app only announces/opens a sheet for a beacon once `AnnouncementGate` has seen it
   3 consecutive times within 30m (see "From 'closest beacon' to 'you've arrived'"
-  above) — a single `simulate_beacon.sh <minor>` call does nothing by design. Send the
-  same minor 3 times, a second or so apart, to see the arrival.
+  above) — a single `simulate_beacon.sh <major/minor>` call does nothing by design. Send the
+  same beacon 3 times, a second or so apart, to see the arrival.
 - The underlying beacon state is a `StateFlow`, which drops an assignment that's
-  structurally equal to the current value. Faking the *exact* same minor+distance three
+  structurally equal to the current value. Faking the *exact* same beacon and distance three
   times in a row therefore only reaches the gate once, not three times — vary the
   distance slightly on each call (`2.0`, `2.01`, `2.02`) to be sure each one lands.
   Distances of 30m or more are ignored entirely, by the same gate rule.
