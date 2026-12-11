@@ -7,7 +7,7 @@
       "version": "2.3.0",
       "build": "20261209.2",
       "apiVersion": "v5",
-      "status": "readyForUpload",
+      "status": "appStoreProcessing",
       "data": "https://trails.warringtoneac.org/api/v5/trails.json",
       "kml": "https://trails.warringtoneac.org/api/v5/talking-trails.kml"
     },
