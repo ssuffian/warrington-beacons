@@ -24,6 +24,8 @@ struct MainView: View {
     @State private var showPointOfInterestDetails = false
     @State private var showPointOfInterestSummary = false
     @State private var loadFailed = false
+    // A newer data API version than this build reads; prompts an update.
+    @State private var newerApiVersion: Int?
     @StateObject private var beaconScanner = BeaconScanner.shared
     
     var body: some View {
@@ -125,6 +127,19 @@ struct MainView: View {
                         DispatchQueue.main.async {
                             self.loadData()
                         }
+                        UpdateCheck.check { self.newerApiVersion = $0 }
+                    }
+                    .alert("Update available", isPresented: Binding(
+                        get: { self.newerApiVersion != nil && !self.showSplash && !self.showWelcome },
+                        set: { if !$0 { self.dismissUpdatePrompt() } }
+                    )) {
+                        Button("Update") {
+                            self.dismissUpdatePrompt()
+                            UIApplication.shared.open(APP_STORE_URL)
+                        }
+                        Button("Not Now", role: .cancel) { self.dismissUpdatePrompt() }
+                    } message: {
+                        Text("A newer version of Warrington Talking Trails is available. Update to get the latest trails and places.")
                     }
 
                     if loadFailed {
@@ -169,6 +184,12 @@ struct MainView: View {
             }
     }
         
+    /// Asks once per newer version, whether the visitor updates or not.
+    private func dismissUpdatePrompt() {
+        if let version = newerApiVersion { UpdateCheck.dismiss(version) }
+        newerApiVersion = nil
+    }
+
     func showPointOfInterest() -> Bool {
         return selection == 0 && self.userData.mainMapSelectedLandmark != nil && showMap &&
         !showWelcome && !showSplash

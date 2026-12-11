@@ -9,6 +9,7 @@ import dagger.hilt.components.SingletonComponent
 import okhttp3.Cache
 import okhttp3.CacheControl
 import okhttp3.OkHttpClient
+import org.warringtontownship.parks.android.data.network.ApiVersionsService
 import org.warringtontownship.parks.android.data.network.TrailsApiService
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -57,4 +58,9 @@ object AppModule {
     @Singleton
     fun provideTrailsApiService(retrofit: Retrofit): TrailsApiService =
         retrofit.create(TrailsApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideApiVersionsService(retrofit: Retrofit): ApiVersionsService =
+        retrofit.create(ApiVersionsService::class.java)
 }

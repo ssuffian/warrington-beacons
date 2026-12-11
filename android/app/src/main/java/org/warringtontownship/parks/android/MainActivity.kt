@@ -28,6 +28,7 @@ import org.warringtontownship.parks.android.data.prefs.AppPreferences
 import org.warringtontownship.parks.android.navigation.AppNavHost
 import org.warringtontownship.parks.android.navigation.BottomNavItem
 import org.warringtontownship.parks.android.ui.theme.WarringtonParksTheme
+import org.warringtontownship.parks.android.ui.update.UpdatePrompt
 import org.warringtontownship.parks.android.ui.welcome.WelcomeScreen
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 } else {
+                    UpdatePrompt()
                     val navController = rememberNavController()
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
                     val currentDestination = navBackStackEntry?.destination

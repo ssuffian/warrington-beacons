@@ -92,6 +92,10 @@ The maps remain `UIViewRepresentable`-wrapped MapKit (the correct approach — S
 
 ### Beacon detection (`Service/BeaconScanner.swift`)
 
+At launch, `UpdateCheck` (in `Service/Utils.swift`) reads `/api/versions.json`.
+If its `currentVersion` is newer than `API_MAJOR_VERSION`, `MainView` shows
+**Update available**, linking to the App Store, once for each new version.
+
 iOS ranges **iBeacon** natively through CoreLocation (the RadBeacon E4 units on the
 trail broadcast both iBeacon for iOS and AltBeacon for Android):
 

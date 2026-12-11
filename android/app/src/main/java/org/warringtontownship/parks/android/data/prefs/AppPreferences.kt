@@ -46,10 +46,18 @@ class AppPreferences @Inject constructor(
         prefs.edit().putBoolean(KEY_WELCOME_SEEN, true).apply()
     }
 
+    /** The newest data API version the visitor was already asked to update for. */
+    fun dismissedUpdateVersion(): Int = prefs.getInt(KEY_DISMISSED_UPDATE_VERSION, 0)
+
+    fun setDismissedUpdateVersion(version: Int) {
+        prefs.edit().putInt(KEY_DISMISSED_UPDATE_VERSION, version).apply()
+    }
+
     private companion object {
         const val PREFS_NAME = "warrington_prefs"
         const val KEY_SIMPLIFIED_TEXT = "simplified_text"
         const val KEY_ANNOUNCEMENTS_ENABLED = "announcements_enabled"
         const val KEY_WELCOME_SEEN = "welcome_seen"
+        const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_api_version"
     }
 }
