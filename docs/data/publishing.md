@@ -53,8 +53,21 @@ Actions secret. The prompt only hides the page; the HTML is public.
 The views are **Live validation** (errors with links to Sheet rows, and the
 pending changes), **Publishing history** (the last run, its report and a link
 to it), **Release details** (published API and date, and each store app's
-version and API pin) and **Sheet** (a read-only, searchable copy of every live
-Sheet tab; row numbers open that row in Google Sheets).
+version and API pin), **Map** and **Sheet**.
+
+- **Map** draws every route and point from the published KML, colored by trail
+  and by whether each place is in the app and has a beacon. Clicking a point
+  shows its Sheet row (name, beacon, status, description, image, row link).
+  Choosing a trail highlights its route, numbers its tour stops in Stop Order
+  from Stop Content, adds its start and end flags, and lists the stops with
+  their directions.
+- **Sheet** is a read-only, searchable copy of every live Sheet tab. Row
+  numbers open that row in Google Sheets.
+
+Row links use each tab's Google Sheets ID, which the page looks up when it is
+built. Re-uploading the workbook gives every tab a new ID, so links to Sheet
+rows (here and in Live validation) are correct again after the next deploy.
+Run **Deploy server files to Pages** after a re-upload to refresh them at once.
 
 **App update needed** means the Sheet holds data the current schema cannot
 represent. Editors see "This change requires an app update so contact the

@@ -88,3 +88,25 @@ input{font:inherit;min-width:0;border:1px solid #94a59b;border-radius:.4rem;padd
 #sheet-table thead th{position:sticky;top:0;background:#e7eee5;z-index:1;white-space:nowrap}
 #sheet-table tbody th{position:sticky;left:0;background:white;font-weight:600}
 #sheet-table tr>th:first-child{width:1%;white-space:nowrap}
+#map-trail{font:inherit;font-size:.9rem;padding:.5rem .7rem;border:1px solid #a9b9af;border-radius:.4rem;background:white;max-width:100%}
+#map-status{color:var(--muted);font-size:.8rem;margin:.7rem 0 .4rem}
+.map-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.map-layout:has(#map-stops-panel:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(14rem,18rem)}
+#trail-map{height:min(70vh,40rem);border:1px solid var(--line);border-radius:.5rem;z-index:0}
+#map-stops-panel{max-height:min(70vh,40rem);overflow:auto}
+#map-stops-panel h3{font-size:1rem}
+#map-trail-note{color:var(--muted);font-size:.8rem;margin:.3rem 0 .6rem}
+#map-stops{list-style:none;padding:0;display:grid;gap:.45rem}
+#map-stops li{display:grid;grid-template-columns:auto 1fr;gap:.1rem .5rem;align-items:center;font-size:.85rem;cursor:pointer}
+#map-stops li small{grid-column:2;color:var(--muted);font-size:.75rem}
+.stop-icon{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;color:white;font:700 .75rem/1 system-ui,sans-serif;border:2px solid white;box-shadow:0 1px 3px #0005}
+.map-legend{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;margin-top:.7rem;font-size:.78rem;color:var(--muted)}
+.map-legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;margin-right:.35rem;vertical-align:-.1rem}
+.map-legend .stop-key{width:1.1rem;height:1.1rem;background:#1b7a52;color:white;font:700 .6rem/1.1rem system-ui;text-align:center;font-style:normal}
+.map-popup{display:grid;gap:.35rem;max-width:16rem;font-size:.8rem}
+.map-popup dl{display:grid;grid-template-columns:auto 1fr;gap:.1rem .6rem;margin:0}
+.map-popup dt{color:var(--muted);font-size:.75rem}
+.map-popup dd{margin:0}
+.map-popup p{margin:0}
+.map-popup img{width:100%;border-radius:.3rem}
+@media(max-width:740px){.map-layout:has(#map-stops-panel:not([hidden])){grid-template-columns:1fr}}

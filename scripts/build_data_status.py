@@ -10,7 +10,7 @@ from pathlib import Path
 from subprocess import check_output
 from zoneinfo import ZoneInfo
 
-from fetch_master_sheet import SHEET_ID, tab_urls
+from fetch_master_sheet import SHEET_ID, tab_gids, tab_urls
 from master_sheet import APP_UPDATE_REQUIRED
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -185,7 +185,7 @@ def build(password=None):
     ).splitlines()
     commit, timestamp = release.split()
     previous = load_snapshot(history[0].split()[0]) if history else load_snapshot(commit, PREVIOUS_APP_DATA)
-    updated = display_datetime(datetime.fromisoformat(timestamp))
+    updated = display_datetime(datetime.fromisoformat(timestamp.replace("Z", "+00:00")))
     current = load_snapshot(commit)
     changes = render_changes(previous, current)
     manifest = json.loads((ROOT / "server/api/app-builds.json").read_text(encoding="utf-8"))
@@ -196,6 +196,11 @@ def build(password=None):
     css = (ROOT / "scripts/status/status.css").read_text()
     issues_js = (ROOT / "scripts/status/issues.js").read_text()
     sheet_js = (ROOT / "scripts/status/sheet.js").read_text()
+    map_js = (ROOT / "scripts/status/map.js").read_text()
+    try:
+        gids = tab_gids(SHEET_ID)
+    except OSError:
+        gids = {}  # Row links are omitted rather than pointing at a wrong tab.
     sheet_tabs = escape(json.dumps({"Guide": tab_urls(SHEET_ID)["Beacons"].replace("sheet=Beacons", "sheet=Guide"), **tab_urls(SHEET_ID)}))
     prompt, hidden = "", ""
     if password:
@@ -221,6 +226,8 @@ def build(password=None):
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>App data status | Warrington Talking Trails</title>
+  <link rel="stylesheet" href="/status/vendor/leaflet.css">
+  <script src="/status/vendor/leaflet.js" defer></script>
   <style>{css}</style>
 </head>
 <body>
@@ -235,7 +242,7 @@ def build(password=None):
       <div><span>Published data API</span><strong>{api_version}</strong></div>
     </div>
     <div class="workspace">
-      <nav aria-label="Dashboard views"><a href="#live-check">Live validation</a><a href="#attempt">Publishing history</a><a href="#release">Release details</a><a href="#sheet">Sheet</a></nav>
+      <nav aria-label="Dashboard views"><a href="#live-check">Live validation</a><a href="#attempt">Publishing history</a><a href="#release">Release details</a><a href="#map">Map</a><a href="#sheet">Sheet</a></nav>
       <div class="views">
       <section id="live-check" class="panel validation" data-tabs="{live_tabs}">
         <div class="card-head"><h2>Live Sheet validation</h2><button id="check-again" type="button" hidden>Check again</button></div>
@@ -256,6 +263,15 @@ def build(password=None):
       <div><dt>Published</dt><dd>{updated}</dd></div></dl></div>{public_apps}
       <details class="history published"><summary>Latest published changes</summary>{changes}</details>
     </section>
+      <section class="panel" id="map">
+        <div class="card-head"><h2>Trail map</h2><button id="map-refresh" type="button">Refresh</button></div>
+        <p class="sheet-note">Routes and point positions come from the published KML. Names, beacons and tour stops come from the live Sheet.</p>
+        <div class="sheet-controls"><select id="map-trail" aria-label="Trail to show"><option value="">All trails and places</option></select></div>
+        <p id="map-status" role="status"></p>
+        <div class="map-layout"><div id="trail-map" aria-label="Trail map"></div>
+          <aside id="map-stops-panel" hidden><h3>Tour stops</h3><p id="map-trail-note"></p><ol id="map-stops"></ol></aside></div>
+        <div class="map-legend"><span><i style="background:#1b7a52"></i>In the app, with a beacon</span><span><i style="background:#2a62b8"></i>In the app, no beacon</span><span><i style="background:#7d8a84"></i>Not in the app</span><span><i class="stop-key">1</i>Tour stop (choose a trail)</span></div>
+      </section>
       <section class="panel" id="sheet" data-tabs="{sheet_tabs}">
         <div class="card-head"><h2>Master Sheet</h2><button id="sheet-refresh" type="button">Refresh</button></div>
         <p class="sheet-note">A read-only copy of the live Sheet. Row numbers open that row in Google Sheets for editing.</p>
@@ -269,8 +285,10 @@ def build(password=None):
   </main>
   <script type="module">
     const APP_UPDATE_REQUIRED = {json.dumps(APP_UPDATE_REQUIRED)};
+    const sheetTabs = {json.dumps(gids)};
     {issues_js}
     {sheet_js}
+    {map_js}
     async function sha256Hex(bytes) {{
       const hash = await crypto.subtle.digest("SHA-256", bytes);
       return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -323,6 +341,7 @@ def build(password=None):
         else link.removeAttribute("aria-current");
       }}
       if (selected.hash === "#sheet") ensureSheetLoaded();
+      if (selected.hash === "#map") ensureMapLoaded().then(() => mapView.map?.invalidateSize());
     }}
     navigation.addEventListener("click", event => {{
       const link = event.target.closest("a");
@@ -332,6 +351,7 @@ def build(password=None):
       selectView();
     }});
     document.querySelector("#sheet-refresh").addEventListener("click", loadSheet);
+    document.querySelector("#map-refresh").addEventListener("click", () => mapView.map ? loadSheet() : ensureMapLoaded());
     document.querySelector("#sheet-search").addEventListener("input", () => {{ if (sheetView.loadedAt) renderSheet(); }});
     window.addEventListener("hashchange", selectView);
     window.addEventListener("popstate", selectView);

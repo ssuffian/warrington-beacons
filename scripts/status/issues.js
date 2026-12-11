@@ -1,7 +1,7 @@
-const sheetTabs = {"Beacons": "18360526", "Locations": "953824124", "Trails": "88076197", "Stop Content": "1173233211"};
 
 function sheetRow(source) {
-  const match = /^(Beacons|Locations|Trails|Stop Content) rows? (\d+)\b/.exec(source);
+  const match = /^(Guide|Beacons|Locations|Trails|Stop Content) rows? (\d+)\b/.exec(source);
+  if (match && !sheetTabs[match[1]]) return null;
   if (!match) return null;
   const url = new URL(document.querySelector("#sheet-link").href);
   url.hash = "gid=" + sheetTabs[match[1]] + "&range=A" + match[2];
