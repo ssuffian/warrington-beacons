@@ -68,6 +68,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
       - name: Publish changed data
+        id: publish
         if: steps.check.outputs.passed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,3 +93,16 @@ jobs:
           }
           # Pushes made with GITHUB_TOKEN do not trigger other workflows.
           gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE_BRANCH"
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+      - name: Refresh status page links after a workbook re-upload
+        # A re-upload gives every Sheet tab a new ID without changing data, so
+        # redeploy only when the status page's tab IDs no longer match.
+        if: ${{ !cancelled() && steps.publish.outputs.deployed != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(cd scripts && python3 sheet_links_stale.py)
+          echo "Status page Sheet links: $state"
+          if [ "$state" = stale ]; then
+            gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE_BRANCH"
+          fi
