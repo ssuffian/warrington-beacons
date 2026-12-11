@@ -16,7 +16,7 @@
       "version": "2026.12.11",
       "build": "20",
       "apiVersion": "v5",
-      "status": "readyForUpload",
+      "status": "playTesting",
       "data": "https://trails.warringtoneac.org/api/v5/trails.json",
       "kml": "https://trails.warringtoneac.org/api/v5/talking-trails.kml"
     }
