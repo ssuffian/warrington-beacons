@@ -15,6 +15,16 @@ def tab_urls(sheet_id):
     return {tab: f"{base}?tqx=out:csv&headers=1&sheet={quote(tab)}" for tab in TABS}
 
 
+def tab_gids(sheet_id=SHEET_ID, timeout=20):
+    """Return {tab name: gid} from the public Sheet. Gids change when tabs are
+    re-created (for example when the workbook is re-uploaded), so look them up."""
+    import re
+    url = f"https://docs.google.com/spreadsheets/d/{quote(sheet_id, safe='')}/htmlview"
+    with urlopen(url, timeout=timeout) as response:
+        page = response.read().decode("utf-8", "replace")
+    return dict(re.findall(r'\{name: "([^"]+)", pageUrl: "[^"]*?gid=(\d+)', page))
+
+
 def tab_hashes(directory, sheet_id=SHEET_ID):
     return {
         url: sha256((directory / f"{tab}.csv").read_bytes()).hexdigest()

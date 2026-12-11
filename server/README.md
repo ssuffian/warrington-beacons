@@ -79,7 +79,8 @@ file and emits a relative path so already-installed app builds remain compatible
 
 `/status/` is generated on each Pages deploy by `scripts/build_data_status.py`.
 It validates the live Sheet, shows publishing runs and releases, and has a
-read-only **Sheet** tab. See [publishing trail data](../docs/data/publishing.md#status-page).
+trail **Map** (KML routes and points with live Sheet details; Leaflet is vendored
+in `status/vendor/`) and a read-only **Sheet** tab. See [publishing trail data](../docs/data/publishing.md#status-page).
 
 ## Google Earth route geometry
 

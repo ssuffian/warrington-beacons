@@ -37,7 +37,18 @@ function sheetTable(text) {
 const sheetView = { tables: {}, errors: {}, tab: null, loading: null, loadedAt: null };
 
 function ensureSheetLoaded() {
-  if (!sheetView.loadedAt && !sheetView.loading) loadSheet();
+  if (sheetView.loading) return sheetView.loading;
+  return sheetView.loadedAt ? Promise.resolve() : loadSheet();
+}
+
+// Rows of one tab as objects keyed by header, each with its Sheet row number.
+function sheetRecords(tab) {
+  const data = sheetView.tables[tab];
+  if (!data) return [];
+  return data.rows.map(row => Object.assign(
+    { sheetRow: row.sheetRow },
+    Object.fromEntries(data.headers.map((header, i) => [header, row.cells[i]]))
+  ));
 }
 
 async function loadSheet() {
@@ -47,7 +58,9 @@ async function loadSheet() {
   const urls = JSON.parse(panel.dataset.tabs);
   refresh.disabled = true;
   status.textContent = "Loading the live Sheet…";
-  sheetView.loading = Promise.all(Object.entries(urls).map(async ([tab, url]) => {
+  let done;
+  sheetView.loading = new Promise(resolve => { done = resolve; });
+  await Promise.all(Object.entries(urls).map(async ([tab, url]) => {
     try {
       const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw Error(`HTTP ${response.status}`);
@@ -58,12 +71,14 @@ async function loadSheet() {
       sheetView.errors[tab] = error.message || "Could not load this tab.";
     }
   }));
-  await sheetView.loading;
   sheetView.loading = null;
   sheetView.loadedAt = new Date();
   sheetView.tab ??= Object.keys(urls).find(tab => sheetView.tables[tab]) ?? Object.keys(urls)[0];
   refresh.disabled = false;
-  renderSheet();
+  try {
+    renderSheet();
+    if (mapView.map) drawMap(false);
+  } finally { done(); }
 }
 
 function renderSheet() {
