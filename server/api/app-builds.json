@@ -27,7 +27,7 @@
       "version": "2026.12.9",
       "build": "18",
       "apiVersion": "v4",
-      "status": "readyForUpload",
+      "status": "playTesting",
       "data": "https://trails.warringtoneac.org/api/v4/trails.json",
       "kml": "https://trails.warringtoneac.org/api/v4/talking-trails.kml",
       "platform": "android"
