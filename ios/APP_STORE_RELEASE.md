@@ -11,8 +11,9 @@ Warrington Talking Trails.
 - Existing App Store ID: `1532727572`
 - Bundle ID: `org.warringtontownship.lionspride`
 - Apple Developer Team ID: `ZA7MADZY65`
-- Version: `2.0.1`
-- Build: `20260929.2`; increment for every subsequent upload
+- Version and build: see `currentBuilds.ios` in
+  [`server/api/app-builds.json`](../server/api/app-builds.json). Increment the
+  build for every upload and update the ledger.
 - Primary category: Travel
 - Platform: iPhone
 - Minimum OS: iOS 17.0

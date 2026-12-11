@@ -6,21 +6,21 @@ review findings and setup instructions).*
 
 ## What this app is
 
-A self-guided **trail tour app** covering **two locations**: **Lions Pride Park** and
-the **US-202 Parkway to Bradford Dam connector trail**, both in Warrington Township /
-Chalfont, PA. It is the Android sibling of an existing iOS app (which still targets the
-US202 trail only), and a successor to an earlier standalone "Lions Pride Park" app by
+A self-guided **trail tour app** covering Warrington Township parks and trails
+(Lions Pride Park, the US-202 to Bradford Dam trail and the other locations in the
+data file). It is the Android sibling of the iOS app, which uses the same data, and a
+successor to an earlier standalone "Lions Pride Park" app by
 Chariot Solutions — the two apps were merged into this one app in July 2026.
 
-A visitor opens the app, sees both locations' addresses on the Welcome screen, and
+A visitor opens the app, sees the locations' addresses on the Welcome screen, and
 gets:
 
-1. **Park Map** — a map with every landmark/point of interest from *both* locations
-   plotted, and every trail (four polylines total, across the two locations) drawn as a
+1. **Park Map** — a map with every landmark/point of interest plotted, and every
+   trail drawn as a
    route. Tapping a marker opens a bottom sheet with a photo and description. An
    accessible "Announce nearby landmarks" switch here reports and controls whether
    beacon scanning/announcements are on at all (see Beacon detection below).
-2. **Landmarks** — every point of interest from both locations in one browsable list,
+2. **Landmarks** — every point of interest in one browsable list,
    grouped under a location header (an accessibility heading), for reading about
    landmarks without needing to be near a beacon or open the map. Tapping an item opens
    the same bottom sheet as a beacon hit, but silently — the tap itself is what a screen
@@ -43,29 +43,29 @@ gets:
    feature), plus a live list of beacons currently in range across both locations
    (useful for field-testing the hardware).
 
-## The data model: everything comes from one JSON file, covering both locations
+## The data model: everything comes from one JSON file, covering every location
 
 The app has **no local database and no backend of its own**. On launch it downloads a
 single JSON file:
 
 ```
-https://trails.warringtoneac.org/api/v4/trails.json
+https://trails.warringtoneac.org/api/v5/trails.json
 ```
 
 served from GitHub Pages (see README for the hosting/DNS setup and the messy
 account-ownership history). The file contains three top-level arrays (mapped in
 `data/model/TrailsData.kt`):
 
-- **`locations[]`** (2 today: Lions Pride Park and US202 to Bradford Dam) — each with an
-  `id`, name, address, its own **beacon major code** (17 for Lions Pride, 20 for
-  US202), and the iBeacon/AltBeacon UUIDs ranged at that location. This is the one
-  place the data (and `TrailRepository`) distinguish the two locations.
-- **`landmarks[]`** (34 today, across both locations) — each with a string `id` (the
+- **`locations[]`** (8 today) — each with an `id`, name and address. Older API
+  versions also carried a location-wide Major and UUIDs; v5 moves those onto
+  each beacon.
+- **`landmarks[]`** (34 today) — each with a string `id` (the
   stable master-Sheet/KML `recordKey`, e.g. `LP-2`, `EAC-9`), a `location`, name,
-  category, coordinates, short + long descriptions, an `imagePath`, and an optional
-  integer `beaconMinor` present only when a physical beacon broadcasts that place. Images are fetched on demand from
+  category, coordinates, short + long descriptions, an `imagePath`, and, only when a
+  physical beacon broadcasts that place, `beaconMajor`, `beaconMinor` and its
+  `iBeaconUUID` and/or `altBeaconUUID`. Images are fetched on demand from
   `https://trails.warringtoneac.org/<imagePath>` (Coil).
-- **`trails[]`** (4 today, across both locations) — each tagged with a `location`, with
+- **`trails[]`** (14 today) — each tagged with a `location`, with
   an ordered list of `boundaryCoordinates` tracing that trail's path. Most entries are
   just lat/lng points for drawing the polyline; entries that also carry a `landmarkId`
   (a landmark's string `id`) are **tour stops**, listed in tour order, with human-written
@@ -77,18 +77,19 @@ account-ownership history). The file contains three top-level arrays (mapped in
   maps draw them as "Trail start" / "Trail end"; a forward tour begins at the start and
   a reverse tour at the end when present (see `ui/trailtours/TourPlan.kt`).
 
-The app matches a beacon using its `beaconMajor` and `beaconMinor`.
+The app matches a beacon using its UUID, `beaconMajor` and `beaconMinor`.
 Minors are unique across locations. A beacon-free place does not have a Major
 or Minor. Enter both numbers in the Sheet when programming hardware.
 
-Content updates (new landmarks, reworded descriptions, photos, for either location)
-can publish through the data-release workflow when they satisfy the v4 schema.
+Content updates (new landmarks, reworded descriptions, photos) publish
+automatically from the master Sheet when they satisfy the v5 schema; see
+[publishing trail data](../docs/data/publishing.md).
 
 ## How beacon detection works
 
 - Hardware: RadBeacon E4 units at both locations broadcasting **AltBeacon** (Android)
-  and **iBeacon** (iOS) frames. The UUIDs come from the location and the Major
-  and Minor come from the beacon's landmark record.
+  and **iBeacon** (iOS) frames. The UUIDs, Major and Minor come from the beacon's
+  landmark record. Data without per-beacon UUIDs falls back to the location's.
 - `beacon/BeaconScanner.kt` wraps the [AltBeacon Android library]. It's a Hilt
   `@Singleton` shared by all screens. It ranges each distinct UUID and Major
   pair from `TrailRepository.getBeaconRegions()` and smooths RSSI with an
@@ -204,8 +205,8 @@ Standard modern single-module Android app, ~2,100 lines of Kotlin:
   dependency** (replaced Google Maps on 2026-07-18; the GCP-project/key saga in the
   README is history for Android). `ui/common/TrailMap.kt` is the shared map
   composable, an `AndroidView`-wrapped osmdroid `MapView`: camera auto-fit to the
-  combined bounds of both locations, **one polyline per trail (four today, across the
-  two locations)**, markers for all 38 landmarks from both locations with custom icons
+  combined bounds of all locations, **one polyline per trail**, markers for every
+  landmark with custom icons
   (trailhead / POI / current stop), optional "my location" overlay once fine-location
   permission is granted, and camera-follow behaviors used by the tour screen
   (`focusPosition` pans if the current stop is off-screen; `centerZoomPosition` zooms
@@ -217,7 +218,7 @@ Standard modern single-module Android app, ~2,100 lines of Kotlin:
   done yet.
 - **Per-tab ViewModels** (Hilt, scoped to the tab's nav graph so they survive
   navigation within a tab):
-  - `ParkMapViewModel` — loads markers (all 40, both locations), starts/stops scanning
+  - `ParkMapViewModel` — loads markers (all landmarks), starts/stops scanning
     via the announcements toggle, listens to `LandmarkAnnouncer.currentLandmark`, and
     emits a navigation event when a new arrival appears so the screen opens that
     landmark's sheet (regardless of which location it belongs to) and exposes the
@@ -332,7 +333,7 @@ from the location, and the landmark's `beaconMajor` and `beaconMinor`.
 - Beacon scanning only while a relevant screen (Park Map, a Trail Tour, or Settings) is
   open — it now survives a locked screen via the foreground service, but there's still
   no scanning with none of those screens active.
-- Four trails today, across two locations; the code supports any number of trails or
+- 14 trails across 8 locations today; the code supports any number of trails or
   locations in the JSON (`trails[]` and `locations[]` are both lists, and the Trail
   Tours screen renders a card per trail, grouped under a header per location).
 - The `NavRoutes.PARK_MAP_DETAIL` / `SETTINGS_DETAIL` routes are defined but unused —

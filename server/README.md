@@ -11,14 +11,18 @@ when the JSON or KML contract has a breaking change.
 | Version | Status | JSON | KML | Trail identifier |
 | --- | --- | --- | --- | --- |
 | v1 | Legacy production | `/api/v1/trails.json` | `/api/v1/talking-trails.kml` | Numeric trail ID plus KML `trailGroupId` |
-| v2 | Supported | `/api/v2/trails.json` | `/api/v2/talking-trails.kml` | Unified string Trail ID; route-only trails allowed |
-| v3 | Supported | `/api/v3/trails.json` | `/api/v3/talking-trails.kml` | Places keyed by recordKey with optional `beaconMinor`; stops without beacons; trail start/end points |
-| v4 | Current | `/api/v4/trails.json` | `/api/v4/talking-trails.kml` | v3 places and trails, with Major and Minor stored together on each active beacon |
+| v2 | Supported (frozen) | `/api/v2/trails.json` | `/api/v2/talking-trails.kml` | Unified string Trail ID; route-only trails allowed |
+| v3 | Supported (frozen) | `/api/v3/trails.json` | `/api/v3/talking-trails.kml` | Places keyed by recordKey with optional `beaconMinor`; stops without beacons; trail start/end points |
+| v4 | Supported (frozen) | `/api/v4/trails.json` | `/api/v4/talking-trails.kml` | v3 places and trails, with Major and Minor stored together on each active beacon |
+| v5 | Current | `/api/v5/trails.json` | `/api/v5/talking-trails.kml` | v4 with `iBeaconUUID`/`altBeaconUUID` on each beacon |
+
+Only v5 is published from the master Sheet. v1 to v4 cannot represent
+per-beacon UUIDs, so their snapshots no longer change.
 
 Each published version has a machine-readable JSON Schema at
-`/api/vN/schema.json`. For v1, see `/api/v1/schema.json`. The release workflow
-validates both the versioned response and its legacy alias against that schema
-before committing it.
+`/api/vN/schema.json`. **Publish trail data** validates the v5 candidate against
+its schema before committing it. The Pages deploy validates every committed
+snapshot, and the v1 legacy alias, against its schema.
 
 Changing values, wording, coordinates, images, beacon assignments, or adding and
 removing records does not require a version bump when the resulting document
@@ -64,7 +68,7 @@ through **Publish trail data**, and a failed validation publishes nothing.
 JPG, PNG, WebP and GIF under each location's `images` directory. Its cards open
 the full image and copy the absolute URL used in the master Sheet. Rebuild it
 with `python3 scripts/build_image_library.py`; the Pages workflow runs that
-command after generating JSON so landmark usage stays current.
+command on every deploy so landmark usage stays current.
 
 The master Sheet may store either an existing relative image path or the full
 `https://trails.warringtoneac.org/...` URL. Full URLs are preferred because
@@ -92,9 +96,9 @@ September 29, 2026 Talking Trails Google Earth project. After deployment it is
 available at `https://trails.warringtoneac.org/talking-trails.kml`.
 
 Both apps' overview maps fetch this file and draw its LineStrings and Polygon
-boundaries. KML now owns all route geometry and Point coordinates. It also owns
-tour membership and order through `trailId` and `stopOrder` on Point
-placemarks. Multiple geometries with the same route group remain separate in
+boundaries. KML owns all route geometry and Point coordinates. The Sheet's Stop
+Content tab owns tour membership and order; `trailId` and `stopOrder` on Point
+placemarks are legacy metadata and are not used. Multiple geometries with the same route group remain separate in
 KML; the generator combines them for the selected tour's JSON route.
 
 Route placemarks are grouped into Lions Pride Park, US-202 and Trails Needing
@@ -103,85 +107,45 @@ the v2 unified `trailId` ExtendedData. Repeated Kids Mt. geometries share one
 trail ID; the three named Mill Creek routes have distinct trail IDs.
 
 Point placemarks store the master workbook's stable `recordKey` in
-ExtendedData. Use Google Earth/KML to edit point locations, route geometry,
-tour membership and stop order. Use the workbook for text, hardware status,
-app inclusion, beacon configuration and directional wording.
+ExtendedData. Use Google Earth/KML to edit point locations and route geometry.
+Use the workbook for text, hardware status, app inclusion, beacon
+configuration, tour stops, stop order and directional wording.
 
 `scripts/master_sheet.py` validates the workbook and KML together and generates
 the atomic versioned trail data consumed by both apps.
 **Publish trail data** validates the public Sheet tabs every 15 minutes and
-commits any passing change to `main`, then deploys it.
+commits any passing change to `main`, then deploys it. See
+[publishing trail data](../docs/data/publishing.md).
 
 Update the served copy here for future deployments. `data/imports/talking-trails-google-earth.kml`
 is the original import snapshot, not the active served source. Neither copying
 the file nor changing app source publishes a deployment or updates installed
 apps; a data publish and new app builds are required.
 
-- `warrington-trails.json` — combined file used by the Android app (one UUID,
-  per-location major codes, all landmarks and trails)
-- `us-202/us202trail-v2.json` — US-202 park file, used by the iOS app
-- `lions-pride-park/lionsPrideData.json` — Lions Pride park file, used by the iOS app
+Legacy files kept for older installed builds (not updated):
+
+- `warrington-trails.json` — v1 alias, identical to `/api/v1/trails.json`
+- `us-202/us202trail-v2.json` — US-202 park file used by early iOS builds
+- `lions-pride-park/lionsPrideData.json` — Lions Pride park file used by early iOS builds
 
 ## Beacon identifiers
 
-Every physical beacon in both parks **dual-advertises iBeacon and AltBeacon
-frames**, and the two frames do not necessarily carry the same UUID. The park is
-distinguished by the **major** value and the landmark by the **minor** value
-(minor = the landmark's `id` in the JSON); both frames carry the same
-major/minor.
+Physical beacons **dual-advertise iBeacon and AltBeacon frames**, and the two
+frames do not necessarily carry the same UUID (Lions Pride hardware uses
+`035a0617-0875-4cc7-a29c-be0caa8f557c` for iBeacon and
+`00112233-4455-6677-8899-aabbccddeeff` for AltBeacon). Both frames carry the
+same Major and Minor. Minors are unique across the app; Majors may differ within
+a park.
 
-- **iBeacon UUID: `035a0617-0875-4cc7-a29c-be0caa8f557c`** (all beacons, both parks)
-- **AltBeacon UUID: `00112233-4455-6677-8899-aabbccddeeff`** (Lions Pride
-  hardware; US-202 hardware uses the iBeacon UUID on its AltBeacon frames too)
+From v5, each beacon's identifiers live on its Beacons row in the master Sheet
+and on its landmark in `/api/v5/trails.json` as `iBeaconUUID`, `altBeaconUUID`,
+`beaconMajor` and `beaconMinor`. iOS ranges only iBeacon frames (CoreLocation
+limitation), so it uses `iBeaconUUID`; Android ranges both UUIDs so a beacon is
+seen on whichever frame its hardware broadcasts. List the current values with:
 
-These live in the JSON as per-location `iBeaconUUID` / `altBeaconUUID` (on each
-entry of `locations[]` in `warrington-trails.json`, and in the `site` section of
-the per-park files). iOS ranges only iBeacon frames (CoreLocation limitation),
-so it only needs `iBeaconUUID`; Android ranges **both** UUIDs per location so a
-beacon is seen on whichever frame its hardware actually broadcasts.
-
-| Park | Major | Minor | Landmark | Category |
-|---|---|---|---|---|
-| Lions Pride Park | 17 | 1002 | Yellow Trail | Trail |
-| Lions Pride Park | 17 | 1003 | Kids Mountain | PointOfInterest |
-| Lions Pride Park | 17 | 1009 | Park Entrance | PointOfInterest |
-| Lions Pride Park | 17 | 1011 | Restrooms | Building |
-| Lions Pride Park | 17 | 1012 | The Grove | PointOfInterest |
-| Lions Pride Park | 17 | 1015 | Pavilion | Building |
-| Lions Pride Park | 17 | 1016 | Tennis Courts | PointOfInterest |
-| Lions Pride Park | 17 | 1017 | Small Mountain | PointOfInterest |
-| Lions Pride Park | 17 | 2001 | Invasive Species and The Woods | PointOfInterest |
-| Lions Pride Park | 17 | 2002 | Recycling | PointOfInterest |
-| Lions Pride Park | 17 | 2003 | Small Slides and Rope Ladder | PointOfInterest |
-| Lions Pride Park | 17 | 2004 | Green Trail Mid-Point | PointOfInterest |
-| Lions Pride Park | 17 | 2005 | Bees | PointOfInterest |
-| Lions Pride Park | 17 | 2006 | Butterflies | PointOfInterest |
-| Lions Pride Park | 17 | 2007 | Natural Slope | PointOfInterest |
-| Lions Pride Park | 17 | 3001 | Green Trail | Trail |
-| Lions Pride Park | 17 | 3002 | Kids Mountain Trail | Trail |
-| Lions Pride Park | 17 | 3003 | Green Trail Turn-off | PointOfInterest |
-| Lions Pride Park | 17 | 3004 | Music Grove | PointOfInterest |
-| Lions Pride Park | 17 | 3005 | Rain Garden | PointOfInterest |
-| Lions Pride Park | 17 | 3006 | Recycled Plastic Furniture | PointOfInterest |
-| Lions Pride Park | 17 | 3007 | Pollinator Plants | PointOfInterest |
-| Lions Pride Park | 17 | 3008 | Insects | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 1 | Bluebird and cavity nesting bird program | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 2 | Pollinator Habitat | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 3 | Pet Waste | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 4 | Naturalized Basin | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 5 | Native Plant Management Area | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 6 | Rain Barrels | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 7 | Bluebird and cavity nesting bird program | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 8 | Native Plant vs Invasive Plants | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 9 | Native Plant Management Area | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 10 | Pet Waste | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 11 | Trees | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 12 | Wetlands | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 13 | Fish | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 14 | Meadows | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 15 | Waterfowl | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 16 | End of trail | PointOfInterest |
-| US-202 to Bradford Dam | 20 | 4001 | 202 Connector Trail | Trail |
+```sh
+python3 -c "import json; [print(l['location'], l.get('beaconMajor'), l['beaconMinor'], l['name'], l.get('iBeaconUUID'), l.get('altBeaconUUID')) for l in json.load(open('server/api/v5/trails.json'))['landmarks'] if 'beaconMinor' in l]"
+```
 
 ### Testing with these values
 
@@ -193,8 +157,8 @@ beacon is seen on whichever frame its hardware actually broadcasts.
   Note the simulator injection takes only a minor — majors aren't needed there
   since minors are unique across parks.
 - **Field check:** a BLE scanner app (e.g. nRF Connect) at the park should show
-  both advertisement frames with the UUIDs above and the major for that park;
+  both advertisement frames with the UUIDs, Major and Minor on the beacon's row;
   absence means dead hardware, not an app bug. If a beacon shows in the scanner
   app but never triggers ours, compare the UUID on **each frame** against the
-  values here — a frame carrying an unexpected UUID means the app is filtering
+  beacon's row — a frame carrying an unexpected UUID means the app is filtering
   it out at the region match.

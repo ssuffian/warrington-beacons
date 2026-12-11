@@ -1,11 +1,14 @@
 # Read-only admin preview
 
-The existing static server now includes `/admin/` (`server/admin/index.html`).
-No separate site, framework, login, backend, or deployment service was created.
-Serve the existing `server/` directory as before. This works with a Vercel static
-deployment whose output/root is `server`, and with the existing Pages workflow.
-No Vercel project link is present in this checkout; deployment configuration was
-not changed, and no commit, push or production deployment was performed.
+`/admin/` (`server/admin/index.html`) is a read-only geography review tool
+deployed with the rest of `server/` by **Deploy server files to Pages**. It has
+no login or backend. For checking whether Sheet edits will publish, use the
+[status page](publishing.md#status-page) instead.
+
+Known gaps: its app comparison still reads the legacy v1
+`../warrington-trails.json`, not `/api/v5/trails.json`, and its config still
+lists a Decisions tab that the master Sheet no longer has. The findings and
+counts below are from the September 2026 snapshot.
 
 ## Sources and refresh
 
@@ -19,7 +22,7 @@ not changed, and no commit, push or production deployment was performed.
 - `kmlUrl`: `../talking-trails.kml`, the canonical served geometry.
 - `earthEditUrl`: Google Earth. Replace with the team's actual Earth project URL
   when available. Until then, the page explains download/import/export steps.
-- `appJsonUrl`: `../warrington-trails.json`, this site's current app baseline.
+- `appJsonUrl`: `../warrington-trails.json`, the frozen v1 legacy data (see known gaps above).
 - `fallbackManifest`: CSV snapshot metadata and per-table paths.
 - `refreshSeconds`: 60 by default; minimum 30. Refresh pauses in a hidden tab.
 

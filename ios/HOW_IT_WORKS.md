@@ -21,18 +21,21 @@ builds add a fifth **Beacons** tab listing every beacon in range with distances
 
 ## The data
 
-The app pins the version 3 JSON and KML contracts on the project's hosted site:
+The app pins the version 5 JSON and KML contracts on the project's hosted site:
 
 ```
-https://trails.warringtoneac.org/api/v4/trails.json
-https://trails.warringtoneac.org/api/v4/talking-trails.kml
+https://trails.warringtoneac.org/api/v5/trails.json
+https://trails.warringtoneac.org/api/v5/talking-trails.kml
 ```
+
+Sheet edits that pass validation publish to these files automatically; see
+[publishing trail data](../docs/data/publishing.md).
 
 The base URL lives in `Info.plist` under `base_url_string` (read by
 `Service/Utils.swift`). The JSON decodes into `Model/` structs (`WarringtonTalkingTrailsData` =
 `locations[]` + `landmarks[]` + `trails[]`), mirroring the Android models. A
 landmark `id` is its stable `recordKey`. A physical beacon is matched using its
-`beaconMajor` and `beaconMinor`. Beacon-free places still appear on maps, lists,
+`iBeaconUUID`, `beaconMajor` and `beaconMinor`. Beacon-free places still appear on maps, lists,
 and tours. Each trail's
 `boundaryCoordinates[].landmarkId` lists its tour stops in tour order. A trail may also
 carry optional beacon-free `start`/`end` points (`{latitude, longitude, distance,
@@ -92,8 +95,9 @@ The maps remain `UIViewRepresentable`-wrapped MapKit (the correct approach — S
 iOS ranges **iBeacon** natively through CoreLocation (the RadBeacon E4 units on the
 trail broadcast both iBeacon for iOS and AltBeacon for Android):
 
-- Ranging uses distinct iBeacon UUID and Major pairs. The UUID comes from the
-  beacon's location and the Major comes from the landmark record.
+- Ranging uses distinct iBeacon UUID and Major pairs, both from each landmark's
+  beacon fields (`iBeaconUUID`, `beaconMajor`). Older data without a per-beacon
+  UUID falls back to the location's `iBeaconUUID`.
 - Ranging runs only while the Park Map, an active tour, or the debug Beacons tab is
   showing (start/stop in `onAppear`/`onDisappear`). Requires when-in-use location
   permission; a denial shows an alert pointing to Settings.
@@ -158,8 +162,7 @@ Behavior notes:
 - Injection is one beacon at a time (matching how iOS ranges a nearest beacon) and
   bypasses the seen-count / 60s cooldown debounce on purpose — dev loops shouldn't
   wait a minute. The debounce still governs the real radio path.
-- Beacon minors are the landmarks' `beaconMinor` values in the v3 JSON (e.g. 1–15 on
-  the US-202 trails, 1002–3008 at Lions Pride Park).
+- Beacon minors are the landmarks' `beaconMinor` values in the v5 JSON.
 - **Release safety:** the `FakeBeacon` handler and injection methods are wrapped in
   `#if DEBUG` — verified absent from the release binary (0 symbols). The
   `warringtontalkingtrails` URL-scheme *declaration* in `Info.plist` is static and remains in
@@ -168,5 +171,5 @@ Behavior notes:
   follow-up, not done.)
 
 For **radio-level** testing before the field test, a second phone broadcasting
-**iBeacon** (UUID `035a0617-0875-4cc7-a29c-be0caa8f557c`, major `20`, minor = the
-landmark's `beaconMinor`) via the Beacon Scope app exercises the real CoreLocation path on device.
+**iBeacon** (the landmark's `iBeaconUUID`, `beaconMajor` and `beaconMinor` from the
+v5 JSON) via the Beacon Scope app exercises the real CoreLocation path on device.

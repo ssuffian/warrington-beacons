@@ -92,18 +92,22 @@ Minor to a place without hardware.
 from name or proximity.
 
 Do not make either mobile app download live Sheet tabs independently. Generate
-and validate the single atomic `server/warrington-trails.json` with
-`scripts/master_sheet.py`; both apps already consume that file. A validation
-failure must stop the app-data update and preserve the last successful app data.
-Static website assets may still deploy with that preserved data.
+and validate the single atomic `server/api/v5/trails.json` with
+`scripts/master_sheet.py` (through `scripts/check_trail_data.py`); both current
+apps consume that file. `server/warrington-trails.json` is the frozen v1 legacy
+alias. A validation failure must stop the app-data update and preserve the last
+successful app data. Static website assets may still deploy with that preserved
+data.
 
 Pin released apps to a major data contract under `server/api/vN/`. Keep v1 and
 the unversioned legacy URLs available for installed builds. v2 uses one
 canonical string Trail ID across the Sheet, KML, JSON, and new clients, and it
 allows routes without beacon stops. v3 identifies places by `recordKey`, adds an
 optional `beaconMinor`, and adds optional trail `start`/`end` points. v4 stores
-Major and Minor together per beacon and allows mixed Majors at a location.
-Never repoint a released app to a moving
+Major and Minor together per beacon and allows mixed Majors at a location. v5
+adds `iBeaconUUID`/`altBeaconUUID` to each beacon. Only v5 is published from the
+Sheet; v1 to v4 cannot represent per-beacon UUIDs and stay frozen at their last
+snapshot. Never repoint a released app to a moving
 `latest` endpoint, and never overwrite an older major version with a breaking
 schema.
 

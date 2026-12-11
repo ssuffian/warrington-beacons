@@ -13,8 +13,8 @@ The two editable sources have separate responsibilities:
 a KML Point. Trails, Stop Content and KML route placemarks share the canonical
 Trail ID. Do not move coordinates back into the spreadsheet.
 
-The current local editor workbook, refreshed from the public Sheet on October 7
-with the three missing route rows added, is:
+The current local editor workbook, rebuilt from the live Sheet on December 11,
+2026 with the Guide tab's publishing links, is:
 
 `outputs/master/warrington-master-review.xlsx`
 
@@ -25,8 +25,8 @@ It contains Guide, Beacons, Locations, Trails and Stop Content tabs. Draft and
 Retired rows remain in the master for ongoing planning and history but do not
 enter app data.
 
-The Guide tab stays first and includes direct links to the served KML and image
-library. The external-editor workbook excludes old-source reconciliation fields
+The Guide tab stays first and includes direct links to the served KML, the image
+library and the publishing status page. The external-editor workbook excludes old-source reconciliation fields
 (`sourceId`, `sourceMajor`, `sourceLocationCode`, `sourceImageName`, `sourceRow`,
 `decisionNotes`, `hardwareNotes`, `macAddress` and location `sourceCodes`). The
 completed Decisions tab is also omitted. None of these are consumed by the
@@ -105,7 +105,7 @@ The command writes `validation.csv`, `candidate.json` and `changes.diff` outside
 the served directory. After review, `candidate.json` is the generated form of
 `server/api/v5/trails.json`.
 
-The release workflow reads public Google Sheet tabs by name with:
+**Publish trail data** reads the public Google Sheet tabs by name, as does:
 
 ```sh
 python3 scripts/fetch_master_sheet.py SHEET_ID /tmp/warrington-master-csv
@@ -138,9 +138,9 @@ from 0 to 65535. Active Minors are unique across the app. Leave all four
 fields blank for a place without a physical beacon. Use a Locations ID in
 `location`.
 
-When preparing a legacy release, v4 still uses location-level UUIDs.
-v2 and v3 also require one Major per location. Installed builds remain
-pinned to their original API version.
+Only v5 is generated from the Sheet. v2 to v4 cannot represent per-beacon
+UUIDs, so their published snapshots are frozen. Installed builds remain pinned
+to their original API version.
 
 To move an older Sheet whose Beacons tab still holds `trailId` and `stopOrder`
 into this layout (this never publishes data):

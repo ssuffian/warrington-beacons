@@ -1,7 +1,8 @@
 # Local generated files
 
 Use this single `outputs/` tree for generated deliverables. Do not create a
-second `output/` directory. These local files are ignored by Git.
+second `output/` directory. These local files are ignored by Git, except the
+editor workbook in `master/`, which is tracked.
 
 | Folder | Contents |
 |---|---|
