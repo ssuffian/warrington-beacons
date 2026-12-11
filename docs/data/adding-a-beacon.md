@@ -72,22 +72,21 @@ per tour. A standalone sign needs only its Beacons row.
 Set completed rows to Approved. Set ready signs to Active. Every Beacons row,
 including Draft and Retired rows, requires approval for release validation.
 
-**Publish through GitHub Actions**
+**Publish**
 
 1. Commit any new KML points and image files to the repository. Save the final
    edits in the shared Sheet.
-2. Open **GitHub > Actions > Prepare trail data release > Run workflow**,
-   select API version **v5**, and run it. Review and merge the generated pull
-   request to publish the snapshot.
-3. Check [App data changes](https://trails.warringtoneac.org/status/) for
-   validation errors or the latest published changes.
-4. Confirm **Deploy server files to Pages** succeeds. The apps download the
+2. Open the [publishing dashboard](https://trails.warringtoneac.org/status/).
+   Fix any validation errors it lists. When it shows **Awaiting publication**,
+   **Publish trail data** publishes the change within about 15 minutes.
+3. The dashboard shows **Published** once the live data matches the Sheet.
+4. The apps download the
    published data from their pinned API endpoint. Builds that support
    per-beacon UUIDs use `/api/v5/trails.json`.
 5. Reopen both apps with network access. Check that Bees appears with the
    expected image and content, and is stop 2 on the Green Trail.
 
-The [publishing dashboard](https://trails.warringtoneac.org/status/) checks the
-live Sheet and shows when changes are ready for release review.
+To publish immediately, a maintainer can run **Publish trail data** from
+GitHub Actions.
 
 See [Master Sheet workflow](master-sheet.md) for validation commands.

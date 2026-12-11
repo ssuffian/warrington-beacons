@@ -57,10 +57,10 @@ Keep older API majors and legacy URLs available for installed builds. Published
 schemas are immutable; breaking changes require a new major endpoint.
 
 The [publishing dashboard](https://trails.warringtoneac.org/status/) validates
-the live Sheet. **Prepare trail data release** validates a fresh snapshot and
-opens a review pull request. **Protect published API contracts** checks schema
-changes and app pins. **Deploy server files to Pages** serves the committed
-snapshot after review and merge.
+the live Sheet. **Publish trail data** checks the Sheet every 15 minutes and
+commits any passing change to `main`, so each published snapshot is in Git
+history. **Protect published API contracts** checks schema changes and app
+pins. **Deploy server files to Pages** serves the committed snapshot.
 See the [data workflow](docs/data/master-sheet.md) for commands and ownership rules.
 
 ## Validation

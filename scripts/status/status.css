@@ -54,7 +54,7 @@ small,.attempt-time,time span{color:var(--muted);font-size:.8rem}
 #attempt-result{font-size:1.07rem;font-weight:650;margin-top:1rem}
 #attempt:is([data-outcome=blocked],[data-outcome=failed],[data-outcome=appUpdateRequired]) #attempt-result{color:var(--amber)}
 .attempt-time{margin:.2rem 0 .9rem}
-#run-link,#review-link{display:block;margin-top:.85rem;font-size:.85rem;font-weight:650}
+#run-link{display:block;margin-top:.85rem;font-size:.85rem;font-weight:650}
 .release{grid-template-columns:1fr 1.3fr;column-gap:2rem}
 .release-row{display:flex;gap:2rem;margin-top:.85rem}
 dd{margin-top:.2rem;font-weight:600;font-size:.93rem}

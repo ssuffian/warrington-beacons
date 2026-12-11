@@ -1,4 +1,4 @@
-"""Collect the most recent reviewed-release workflow result for the status page."""
+"""Collect the most recent Publish trail data result for the status page."""
 
 import argparse
 import json
@@ -31,49 +31,37 @@ def validation_report(repo, run_id):
     return {}
 
 
-def attempt_outcome(workflow, report, pull):
+def attempt_outcome(workflow, report):
     if workflow["status"] != "completed":
         return "inProgress"
+    if workflow["conclusion"] == "cancelled":
+        return "cancelled"
     problems = report.get("problems", [])
     if any(problem["stage"] == "App update required" for problem in problems):
         return "appUpdateRequired"
     if problems and all(problem["stage"] in VALIDATION_STAGES for problem in problems):
         return "blocked"
-    if workflow["conclusion"] == "cancelled":
-        return "cancelled"
-    if workflow["conclusion"] != "success":
+    if workflow["conclusion"] != "success" or problems or not report:
         return "failed"
-    if pull:
-        if pull["merged_at"]:
-            return "merged"
-        return "review" if pull["state"] == "open" else "closed"
-    return "noChanges" if report.get("matchesPublished") else "completed"
+    return "noChanges" if report.get("matchesPublished") else "published"
 
 
 def latest_attempt(repo, branch):
+    """Describe the most recent finished run; the status page polls for newer ones."""
     base = f"repos/{repo}"
-    runs = api(f"{base}/actions/workflows/prepare-data-release.yml/runs",
-               event="workflow_dispatch", branch=branch, per_page=1)["workflow_runs"]
+    runs = api(f"{base}/actions/workflows/publish-trail-data.yml/runs",
+               branch=branch, status="completed", per_page=1)["workflow_runs"]
     if not runs:
         return {}
     workflow = runs[0]
-    run_id = workflow["id"]
-    report = validation_report(repo, run_id) if workflow["status"] == "completed" else {}
-    versions = report.get("versions", [])
-    pull = None
-    if versions and report.get("status") == "PASSED" and not report.get("matchesPublished"):
-        owner = repo.split("/", maxsplit=1)[0]
-        head = f"{owner}:data-release-{versions[0]}-{run_id}-{workflow['run_attempt']}"
-        pulls = api(f"{base}/pulls", state="all", head=head, per_page=1)
-        pull = pulls[0] if pulls else None
+    report = validation_report(repo, workflow["id"])
     return {
-        "runId": run_id,
+        "runId": workflow["id"],
         "runUrl": workflow["html_url"],
         "startedAt": workflow["run_started_at"],
         "checkedAt": report.get("checkedAt"),
-        "versions": versions,
-        "outcome": attempt_outcome(workflow, report, pull),
-        "pullUrl": pull["html_url"] if pull else None,
+        "versions": report.get("versions", []),
+        "outcome": attempt_outcome(workflow, report),
         "problems": [{key: item.get(key, "") for key in ("record", "issue", "source")}
                      for item in report.get("problems", [])],
     }

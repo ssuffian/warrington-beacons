@@ -247,8 +247,7 @@ def build(password=None):
         <p id="attempt-result">Publishing history unavailable.</p><div id="attempt-date" class="attempt-time"></div>
         <p id="attempt-note" hidden></p>
         <details id="attempt-issues" hidden><summary></summary><p id="attempt-description"></p><ul class="issue-list"></ul></details>
-        <a id="run-link" href="https://github.com/ssuffian/warrington-beacons/actions/workflows/prepare-data-release.yml">View publishing runs ↗</a>
-        <a id="review-link" hidden></a>
+        <a id="run-link" href="https://github.com/ssuffian/warrington-beacons/actions/workflows/publish-trail-data.yml">View publishing runs ↗</a>
       </section>
     <section class="panel release" id="release"><div><h2>Published data</h2>
       <dl class="release-row"><div><dt>Data API</dt><dd><a class="api" href="/api/{api_version}/trails.json">{api_version}</a></dd></div>
@@ -396,13 +395,8 @@ def build(password=None):
           sheetState.textContent = report.changed ? "Awaiting publication" : "Published";
           result.textContent = report.changed ? "Validation passed" : "Published data is up to date";
           description.textContent = report.changed
-            ? "These changes are waiting for the publishing action. They go live after the release pull request is reviewed and merged."
+            ? "These changes publish automatically within about 15 minutes."
             : "The live Sheet matches the published release.";
-          if (report.changed) {{
-            action.href = PUBLISHING_WORKFLOW;
-            action.textContent = "Open publishing action ↗";
-            action.hidden = false;
-          }}
           if (report.changed) {{
             // The release diff renderer escapes each Sheet value before producing HTML.
             pending.querySelector("div").innerHTML = report.changes;

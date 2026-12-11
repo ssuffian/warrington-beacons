@@ -93,9 +93,9 @@ def write_report(output, problems, run_url='', *, sheet_tabs=None, matches_publi
              f'Checked: {checked_at}',
              'API versions: '+', '.join(versions)]
     if matches_published is True:
-        lines.append('Published data: unchanged. This check creates no release pull request.')
+        lines.append('Published data: unchanged. Nothing to publish.')
     elif matches_published is False:
-        lines.append('Published data: changed. Prepare trail data release opens a review pull request.')
+        lines.append('Published data: changed. Publish trail data commits and deploys this snapshot.')
     lines.append('')
     if run_url:
         lines.extend([f'Workflow run: {run_url}', ''])
