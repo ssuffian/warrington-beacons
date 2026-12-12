@@ -1,6 +1,6 @@
 # Artifact manifest
 
-Updated December 11, 2026 for Warrington Talking Trails `2.3.0 (20261209.2)` as
+Updated December 11, 2026 for Warrington Talking Trails `2.3.1 (20261211.1)` as
 an update to the existing Lions Pride Park listing.
 
 ## Store assets
@@ -31,8 +31,8 @@ the actual app.
 - Bundle ID: `org.warringtontownship.lionspride`
 - Team ID: `ZA7MADZY65`
 - Existing App Store ID: `1532727572`
-- File: `Build/WarringtonTalkingTrails-2.3.0-20261209.2.ipa` (data API v5)
-- SHA-256: `5d7f7f0252f5514b7c73a7ecd38d85bc3e9326e1dbab284de70a919640bdfbb1`
+- File: `Build/WarringtonTalkingTrails-2.3.1-20261211.1.ipa` (data API v5)
+- SHA-256: `471cde3940bde1af0bce2db8c8f6749ca96b1ab2de4e516544cc1aa5c51b6a5b`
 - Status: signed by Warrington Township, verified and uploaded December 11,
   2026; App Store Connect reported that the package is processing.
 
