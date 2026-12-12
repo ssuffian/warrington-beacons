@@ -23,6 +23,11 @@ class UpdatePromptTest {
     }
 
     @Test
+    fun `the API pin and its number agree`() {
+        assertEquals("v${TrailsApiContract.MAJOR}", TrailsApiContract.VERSION)
+    }
+
+    @Test
     fun `reads the published version index and this build is current`() {
         val index = Gson().fromJson(File("../../server/api/versions.json").readText(), ApiVersions::class.java)
         assertEquals(TrailsApiContract.MAJOR, index.currentVersion)
