@@ -265,6 +265,22 @@ class MapServiceTest: XCTestCase {
         XCTAssertEqual(MapService.getLandmarksOnTrail(trail: trail).map(\.id), ["S-1"])
     }
 
+    func testUpdatePromptOnlyForANewerUndismissedVersion() {
+        XCTAssertTrue(UpdateCheck.shouldPrompt(appVersion: 5, currentVersion: 6, dismissedVersion: 0))
+        XCTAssertFalse(UpdateCheck.shouldPrompt(appVersion: 5, currentVersion: 5, dismissedVersion: 0))
+        XCTAssertFalse(UpdateCheck.shouldPrompt(appVersion: 5, currentVersion: 4, dismissedVersion: 0))
+        XCTAssertFalse(UpdateCheck.shouldPrompt(appVersion: 5, currentVersion: 6, dismissedVersion: 6))
+        XCTAssertTrue(UpdateCheck.shouldPrompt(appVersion: 5, currentVersion: 7, dismissedVersion: 6))
+    }
+
+    func testThisBuildReadsThePublishedCurrentVersion() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("server/api/versions.json")
+        let index = try JSONDecoder().decode(UpdateCheck.VersionIndex.self, from: Data(contentsOf: url))
+        XCTAssertEqual(UpdateCheck.appVersion, index.currentVersion)
+    }
+
     func testCombinedAndroidDataFormat() throws {
         let json = #"""
         {

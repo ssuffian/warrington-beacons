@@ -36,6 +36,13 @@ major version is added in a new directory instead of editing the old schema.
 
 `/api/versions.json` lists only versions that have actually been published.
 
+Its `currentVersion` also drives an **Update available** alert. At launch, app
+builds from 2026-12 onward compare it with the API version they are pinned to.
+If `currentVersion` is newer, the app asks the visitor to update and links to
+its store listing, once for each new version. Raise `currentVersion` only after
+the builds that read the new version are live in both stores. Builds released
+before this feature never show the alert.
+
 `/api/app-builds.json` is the release ledger for mobile clients. Its
 `currentBuilds` entries record each platform's store version, build number,
 application ID, pinned API version and exact data URLs. Move the former entry to

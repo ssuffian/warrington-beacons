@@ -82,6 +82,10 @@ The app matches a detected beacon to the place whose own `beaconMajor` and
 nothing about a place's location. The v5 contract also keeps Minors unique
 across the app. A beacon-free place does not have a Major or Minor. Enter both numbers in the Sheet when programming hardware.
 
+At launch, `ui/update/UpdatePrompt.kt` reads `/api/versions.json`. If its
+`currentVersion` is newer than `TrailsApiContract.MAJOR`, the app shows
+**Update available**, linking to the Play Store, once for each new version.
+
 Content updates (new landmarks, reworded descriptions, photos) publish
 automatically from the master Sheet when they satisfy the v5 schema; see
 [publishing trail data](../docs/data/publishing.md).

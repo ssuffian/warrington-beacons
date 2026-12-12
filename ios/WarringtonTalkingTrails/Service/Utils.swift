@@ -37,3 +37,39 @@ func getUrl(_ urlString: String) -> URL {
     }
     return url
 }
+
+let APP_STORE_URL = URL(string: "https://apps.apple.com/app/id1532727572")!
+
+/// Asks visitors to update when the server publishes a newer data API than this
+/// build reads (server/api/versions.json `currentVersion`). Asks once per version.
+enum UpdateCheck {
+    static let dismissedKey = "dismissed_update_api_version"
+
+    struct VersionIndex: Decodable {
+        let currentVersion: Int
+    }
+
+    static var appVersion: Int { Int(API_MAJOR_VERSION.dropFirst()) ?? 0 }
+
+    static func shouldPrompt(appVersion: Int, currentVersion: Int, dismissedVersion: Int) -> Bool {
+        currentVersion > appVersion && currentVersion > dismissedVersion
+    }
+
+    /// Calls `completion` on the main thread with the newer version when a prompt
+    /// is due. A failed check (offline, server error) never prompts.
+    static func check(baseUrlString: String = BASE_URL_STRING, defaults: UserDefaults = .standard,
+                      completion: @escaping (Int) -> Void) {
+        let base = baseUrlString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let url = URL(string: "\(base)/api/versions.json") else { return }
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            guard let data, let index = try? JSONDecoder().decode(VersionIndex.self, from: data),
+                  shouldPrompt(appVersion: appVersion, currentVersion: index.currentVersion,
+                               dismissedVersion: defaults.integer(forKey: dismissedKey)) else { return }
+            DispatchQueue.main.async { completion(index.currentVersion) }
+        }.resume()
+    }
+
+    static func dismiss(_ version: Int, defaults: UserDefaults = .standard) {
+        defaults.set(version, forKey: dismissedKey)
+    }
+}
