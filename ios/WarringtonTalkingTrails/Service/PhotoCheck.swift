@@ -20,7 +20,9 @@ enum PhotoCheck {
                 "nature": plants.union(flowers).union(["rocks", "acorn", "nut", "chestnut", "seed", "seashell", "wood_natural",
                                                        "mushroom", "moss", "nest", "fruit"])]
     }()
-    private static let minConfidence: Float = 0.1
+    /// Low on purpose. In 41 sample park photos, real wildflowers often scored only 0.01 to 0.07,
+    /// while photos of anything else stayed below 0.01.
+    private static let minConfidence: Float = 0.01
 
     static func canCheck(_ lookFor: String?) -> Bool { lookFor.map { labels[$0] != nil } ?? false }
 
