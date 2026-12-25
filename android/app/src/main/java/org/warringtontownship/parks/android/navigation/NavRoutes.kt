@@ -29,6 +29,11 @@ object NavRoutes {
         "trail_tour/${Uri.encode(trailId)}/$reverse" +
             (startLandmarkId?.let { "?startLandmarkId=${Uri.encode(it)}" } ?: "")
 
+    // Scavenger hunts, inside the Trail Tours tab
+    const val HUNTS = "hunts"
+    const val HUNT = "hunt/{location}"
+    fun hunt(location: String) = "hunt/${Uri.encode(location)}"
+
     // About
     const val ABOUT = "about"
 

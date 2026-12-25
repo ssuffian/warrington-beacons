@@ -13,6 +13,7 @@ import org.warringtontownship.parks.android.data.network.ApiVersionsService
 import org.warringtontownship.parks.android.data.network.HuntApiService
 import org.warringtontownship.parks.android.data.network.TrailsApiService
 import org.warringtontownship.parks.android.hunt.HuntRepository
+import org.warringtontownship.parks.android.hunt.HuntSession
 import org.warringtontownship.parks.android.hunt.HuntStore
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -73,6 +74,11 @@ object AppModule {
     @Singleton
     fun provideHuntStore(@ApplicationContext context: Context): HuntStore =
         HuntStore(File(context.noBackupFilesDir, "hunt"))
+
+    @Provides
+    @Singleton
+    fun provideHuntSession(store: HuntStore, repository: HuntRepository): HuntSession =
+        HuntSession(store, repository::load)
 
     @Provides
     @Singleton
