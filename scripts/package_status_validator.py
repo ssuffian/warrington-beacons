@@ -13,12 +13,16 @@ def main():
     args = parser.parse_args()
     names = (
         "scripts/build_data_status.py",
+        "scripts/check_hunts.py",
         "scripts/fetch_master_sheet.py",
+        "scripts/hunts.py",
         "scripts/master_sheet.py",
         "scripts/status_validation.py",
         "scripts/validate_api_contract.py",
         "scripts/requirements-api-contract.txt",
         "server/talking-trails.kml",
+        "server/api/hunt/v1/schema.json",
+        "server/api/hunt/v1/hunts.json",
         *(f"server/api/{VERSION}/{name}" for name in ("schema.json", "trails.json", "talking-trails.kml")),
     )
     with ZipFile(args.output, "w", compression=ZIP_DEFLATED) as bundle:

@@ -4,6 +4,8 @@ import json
 import xml.etree.ElementTree as ET
 
 from build_data_status import APP_DATA, render_changes
+from check_hunts import evaluate
+from hunts import HUNT_API, HUNT_TABS, build_hunts, read_tabs, tabs_present
 from master_sheet import APP_UPDATE_REQUIRED, ROOT, requires_app_update, tables, validate
 
 VERSION = (ROOT / APP_DATA).parent.name
@@ -22,6 +24,26 @@ class LiveCheck:
             self.candidate, self.errors = validate(self.rows, self.kml, VERSION, self.published["locations"])
         except (ValueError, KeyError, ET.ParseError) as error:
             self.errors = [{"record": "Input", "issue": str(error)}]
+        self.hunt_rows = read_tabs(self.source)
+
+    @property
+    def needs_contract(self):
+        """Whether trail or hunt rows are clean enough to need the JSON Schema library."""
+        return not self.errors or (tabs_present(self.hunt_rows)
+                                   and not build_hunts(self.hunt_rows, self.published["locations"])[1])
+
+    def hunts(self):
+        """Hunt tabs are reported apart from trail data; neither blocks the other."""
+        if len(self.hunt_rows) != len(HUNT_TABS):
+            return {"status": "UNAVAILABLE", "errors": [], "warnings": [], "changed": False}
+        published = json.loads((HUNT_API / "hunts.json").read_text())
+        report = evaluate(self.hunt_rows, published, self.published["locations"])
+        return {
+            "status": report["status"],
+            "errors": [{"message": problem["issue"], "source": problem["source"]} for problem in report["problems"]],
+            "warnings": report["warnings"],
+            "changed": report["changed"],
+        }
 
     def result(self):
         errors = [{"message": error["issue"],
@@ -45,6 +67,7 @@ class LiveCheck:
             "summary": APP_UPDATE_REQUIRED if app_update else "",
             "changed": data_changed or map_changed,
             "changes": changes,
+            "hunts": self.hunts(),
         })
 
 

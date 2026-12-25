@@ -54,6 +54,10 @@ def latest_attempt(repo, branch):
     if not runs:
         return {}
     workflow = runs[0]
+    # Hunts publish in their own job, which must not change the trail outcome.
+    jobs = api(f"{base}/actions/runs/{workflow['id']}/jobs")["jobs"]
+    conclusion = next((job["conclusion"] for job in jobs if job["name"] == "publish"), workflow["conclusion"])
+    workflow = {**workflow, "conclusion": conclusion}
     report = validation_report(repo, workflow["id"])
     return {
         "runId": workflow["id"],
