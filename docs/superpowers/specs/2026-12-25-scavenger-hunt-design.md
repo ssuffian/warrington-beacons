@@ -193,3 +193,14 @@ dots, and the physical-device checks.
 
 Screen styling within each app's current look, file and class names, storage
 format, image size, badge artwork, and how the validator code is organised.
+
+## Changes agreed during the build (2026-12-25)
+
+These replace the matching parts above.
+
+- The `Hunts` tab is now `Badges` (`badgeKey`, `badgeName`, `location`, `status`): badge names
+  come from the Sheet, and each item lists the badges it counts toward. Badges may have any
+  number of items, and a park may have several. The badge icon stays built into the apps.
+- Opening an earned badge shows its photos and dates so someone can verify it. The badge keeps
+  its own copies, which "Start over" does not remove.
+- An optional `lookFor` column lets the phone question an unlikely photo. It never refuses one.

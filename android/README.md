@@ -85,6 +85,11 @@ description at 4000; both are within limits as written. Keep them in sync
 with what the app actually does — Play compares the listing against the
 app's declared permissions and Data safety answers.
 
+Data safety: hunt names and photos stay on the phone, so they are not "collected". ML Kit,
+which checks hunt photos through Google Play services, does send Google device, app and
+performance information; answer for it using
+[Google's disclosure](https://developers.google.com/ml-kit/android-data-disclosure).
+
 ### Short description (80 char max)
 
 ```

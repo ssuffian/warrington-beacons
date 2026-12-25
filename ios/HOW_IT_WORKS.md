@@ -114,6 +114,15 @@ trail broadcast both iBeacon for iOS and AltBeacon for Android):
   selects the landmark + fires a local notification; on a tour it advances the tour
   and notifies with the next distance description.
 
+## Scavenger hunts
+
+`HuntService`, `HuntProgress` and `HuntStore` hold the rules; `HuntListView` and `HuntView` are the screens.
+Hunts load from the network, then the last saved copy, then the copy in the app. A tapped
+dot's link waits until the welcome screen is done, then credits its item. Progress is kept
+per park in a folder that is never backed up, and a badge keeps its own copy of its photos.
+`PhotoCheck` runs on the phone and can only ask about a photo, never refuse one.
+See [the hunt guide](../docs/data/scavenger-hunt.md).
+
 ## Permissions
 
 Location when-in-use (position dot + beacon ranging — on iOS beacon ranging **is** a

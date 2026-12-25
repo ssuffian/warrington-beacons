@@ -34,6 +34,10 @@ makes accidental fields fail validation instead of silently expanding v1.
 GitHub also treats every schema already present on `main` as immutable: a new
 major version is added in a new directory instead of editing the old schema.
 
+Scavenger hunts have their own contract at `/api/hunt/v1/hunts.json` and are not listed in
+`versions.json`. `/hunt/t/` is the page an NFC dot opens when the app is not installed, and
+`/.well-known/apple-app-site-association` lets iPhones open dots in the app.
+
 `/api/versions.json` lists only versions that have actually been published.
 
 Its `currentVersion` also drives an **Update available** alert. At launch, app

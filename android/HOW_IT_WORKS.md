@@ -264,6 +264,15 @@ from (in priority order): a beacon already in range, the landmark picked on the 
 screen, or stop 0. The tour doesn't wrap at the ends (deliberate — commit "Don't wrap
 the trail ends").
 
+## Scavenger hunts
+
+`hunt/` holds the rules (`HuntSession`, `HuntProgress`, `HuntStore`) and `ui/hunt/` the screens.
+Hunts load from the network, then the last saved copy, then the copy in the app. A tapped
+dot's link waits until the welcome screen is done, then credits its item. Progress is kept
+per park in a folder that is never backed up, and a badge keeps its own copy of its photos.
+`PhotoCheck` runs on the phone and can only ask about a photo, never refuse one.
+See [the hunt guide](../docs/data/scavenger-hunt.md).
+
 ## Permissions
 
 Declared in the manifest and requested at runtime the first time the Park Map shows:

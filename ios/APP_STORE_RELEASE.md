@@ -66,6 +66,9 @@ URLs:
 
 - App Privacy: Data Not Collected, after confirming the release build contains
   no additional analytics or third-party SDKs.
+  Hunt photos and names stay on the device, so they are not "collected".
+- Associated Domains (`applinks:trails.warringtoneac.org`) must be in the exported
+  app's entitlements, or NFC dots open the website instead.
 - Tracking: No.
 - Advertising identifier: No.
 - Export compliance: the app uses only Apple-provided HTTPS networking and is
