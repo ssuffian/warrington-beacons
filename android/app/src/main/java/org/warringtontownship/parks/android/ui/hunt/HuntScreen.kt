@@ -92,7 +92,9 @@ fun HuntScreen(location: String, onBack: () -> Unit, onOpenHunt: (String) -> Uni
                 .padding(horizontal = 16.dp),
         ) {
             if (hunt == null) {
-                if (data != null) item { Text("This hunt has ended.", Modifier.padding(vertical = 16.dp)) }
+                item {
+                    if (data == null) HuntsLoading() else Text("This hunt has ended.", Modifier.padding(vertical = 16.dp))
+                }
                 return@LazyColumn
             }
             badge?.let { item(key = "badge") { HuntBadgeCard(it, progress.name) } }

@@ -1,6 +1,6 @@
 
 function sheetRow(source) {
-  const match = /^(Guide|Beacons|Locations|Trails|Stop Content|Hunts|Hunt Items|Hunt Dots) rows? (\d+)\b/.exec(source);
+  const match = /^(Guide|Beacons|Locations|Trails|Stop Content|Badges|Hunt Items|Hunt Dots) rows? (\d+)\b/.exec(source);
   if (match && !sheetTabs[match[1]]) return null;
   if (!match) return null;
   const url = new URL(document.querySelector("#sheet-link").href);
@@ -50,7 +50,7 @@ function showHunts(hunts) {
       ? ["Update coming", "These changes publish automatically within about 15 minutes."]
       : ["Up to date", "The hunt tabs match the published hunts."],
     FAILED: ["Fix Sheet issues", ""],
-    NOT_SET_UP: ["Hunt tabs not added yet", "Add the Hunts, Hunt Items and Hunt Dots tabs to manage hunts here."],
+    NOT_SET_UP: ["Hunt tabs not added yet", "Add the Badges, Hunt Items and Hunt Dots tabs to manage hunts here."],
   }[hunts.status] || ["Check unavailable", "Check again to retry the hunt tabs."];
   panel.dataset.status = hunts.status;
   panel.querySelector("#hunt-result").textContent = state;

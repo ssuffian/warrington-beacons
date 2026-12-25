@@ -12,13 +12,14 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 HUNT_API = ROOT/'server/api/hunt/v1'
 HUNT_TABS = {
-    'Hunts': ('location', 'status'),
-    'Hunt Items': ('itemKey', 'location', 'order', 'title', 'instructions', 'type', 'status'),
+    'Badges': ('badgeKey', 'badgeName', 'location', 'status'),
+    'Hunt Items': ('itemKey', 'badges', 'order', 'title', 'instructions', 'type', 'status'),
     'Hunt Dots': ('code', 'itemKey', 'location', 'status'),
 }
 STATUSES = ('Draft', 'Active', 'Retired')
 TYPES = ('photo', 'nfc')
-ITEMS_PER_HUNT = 10
+# What a photo item's picture can be checked for. The apps match these words.
+LOOK_FOR = ('spiderweb', 'flower', 'leaves', 'nature')
 KEY = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
 CODE = re.compile(r'[2-9A-HJKMNP-Z]{5}')
 
@@ -57,31 +58,41 @@ def build_hunts(rows, locations):
 
     def entries(tab):
         for number, row in enumerate(rows[tab], 2):
-            values = {key: (row.get(key) or '').strip() for key in HUNT_TABS[tab]}
+            values = {key: (row.get(key) or '').strip() for key in (*HUNT_TABS[tab], 'lookFor')}
             if any(values.values()):
                 if values['status'] not in STATUSES:
                     fail(tab, number, f'Invalid status: {values["status"]}')
                 yield number, values
 
-    hunts = {}
-    for number, row in entries('Hunts'):
-        location = row['location']
+    badges = {}
+    for number, row in entries('Badges'):
+        key, location = row['badgeKey'], row['location']
+        if not KEY.fullmatch(key):
+            fail('Badges', number, f'Invalid badgeKey: {key}')
+        if not row['badgeName']:
+            fail('Badges', number, 'Missing badgeName')
         if not location:
-            fail('Hunts', number, 'Missing location')
+            fail('Badges', number, 'Missing location')
         elif location not in names:
-            fail('Hunts', number, f'Unknown location: {location}')
-        elif location in hunts:
-            fail('Hunts', number, f'Duplicate hunt: {location}')
+            fail('Badges', number, f'Unknown location: {location}')
+        elif key in badges:
+            fail('Badges', number, f'Duplicate badgeKey: {key}')
         else:
-            hunts[location] = row
+            badges[key] = {**row, 'number': number}
 
     items = {}
     for number, row in entries('Hunt Items'):
         key = row['itemKey']
         if not KEY.fullmatch(key):
             fail('Hunt Items', number, f'Invalid itemKey: {key}')
-        if row['location'] and row['location'] not in names:
-            fail('Hunt Items', number, f'Unknown location: {row["location"]}')
+        row['badges'] = [badge.strip() for badge in row['badges'].split(',') if badge.strip()]
+        if not row['badges']:
+            fail('Hunt Items', number, 'Missing badges')
+        for badge in row['badges']:
+            if badge not in badges:
+                fail('Hunt Items', number, f'Unknown badge: {badge}')
+        if row['lookFor'] and (row['lookFor'] not in LOOK_FOR or row['type'] != 'photo'):
+            fail('Hunt Items', number, f'Invalid lookFor: {row["lookFor"]}')
         for field in ('title', 'instructions'):
             if not row[field]:
                 fail('Hunt Items', number, f'Missing {field}')
@@ -112,35 +123,41 @@ def build_hunts(rows, locations):
             fail('Hunt Dots', number, f'Unknown location: {location}')
             continue
         item = items.get(row['itemKey'])
-        if not item or item['type'] != 'nfc' or item['location'] not in ('', location):
+        parks = {badges[badge]['location'] for badge in item['badges'] if badge in badges} if item else set()
+        if not item or item['type'] != 'nfc' or location not in parks:
             fail('Hunt Dots', number, f'Dot does not match an NFC item: {code}')
             continue
         dots.setdefault((location, row['itemKey']), []).append((code, row['status']))
 
     document = {'hunts': []}
-    for location, hunt in hunts.items():
-        if hunt['status'] == 'Retired':
+    for key, badge in badges.items():
+        if badge['status'] == 'Retired':
             continue
-        # A Draft hunt is a preview, so it also includes Draft items and dots.
-        included = ('Active',) if hunt['status'] == 'Active' else ('Active', 'Draft')
-        chosen = sorted((item for item in items.values()
-                         if item['location'] in ('', location) and item['status'] in included),
+        location = badge['location']
+        # A Draft badge is a preview, so it also includes Draft items and dots.
+        included = ('Active',) if badge['status'] == 'Active' else ('Active', 'Draft')
+        chosen = sorted((item for item in items.values() if key in item['badges'] and item['status'] in included),
                         key=lambda item: (item['order'], item['number']))
         published = []
         for item in chosen:
             codes = [code for code, status in dots.get((location, item['itemKey']), []) if status in included]
             if item['type'] == 'nfc' and not codes:
                 issue = f'No active dot for {item["itemKey"]} at {location}'
-                if hunt['status'] == 'Active':
+                if badge['status'] == 'Active':
                     fail('Hunt Items', item['number'], issue)
                 else:
                     warnings.append(issue)
             published.append({'id': item['itemKey'], 'title': item['title'], 'instructions': item['instructions'],
-                              'type': item['type'], 'codes': codes})
-        if len(published) != ITEMS_PER_HUNT:
-            warnings.append(f'{names[location]} has {len(published)} items')
-        document['hunts'].append({'location': location, 'name': names[location],
-                                  'status': hunt['status'], 'items': published})
+                              'type': item['type'], 'codes': codes,
+                              **({'lookFor': item['lookFor']} if item['lookFor'] else {})})
+        if not published:
+            issue = f'No items for badge {key}'
+            if badge['status'] == 'Active':
+                fail('Badges', badge['number'], issue)
+            else:
+                warnings.append(issue)
+        document['hunts'].append({'id': key, 'badge': badge['badgeName'], 'location': location,
+                                  'name': names[location], 'status': badge['status'], 'items': published})
     return document, errors, warnings
 
 
@@ -155,10 +172,13 @@ def contract_errors(document):
     def duplicates(label, values):
         problems.extend(f'Duplicate {label}: {value}' for value in sorted({v for v in values if values.count(v) > 1}))
 
-    duplicates('hunt', [hunt['location'] for hunt in document['hunts']])
-    duplicates('code', [code for hunt in document['hunts'] for item in hunt['items'] for code in item['codes']])
+    duplicates('hunt', [hunt['id'] for hunt in document['hunts']])
+    # Two badges at a park may share an item and its dots, but a code never means two things.
+    meanings = {(code, hunt['location'], item['id']) for hunt in document['hunts']
+                for item in hunt['items'] for code in item['codes']}
+    duplicates('code', [code for code, _, _ in meanings])
     for hunt in document['hunts']:
-        duplicates(f'item in {hunt["location"]}', [item['id'] for item in hunt['items']])
+        duplicates(f'item in {hunt["id"]}', [item['id'] for item in hunt['items']])
         problems.extend(f'Photo item has codes: {item["id"]}' for item in hunt['items']
                         if item['type'] == 'photo' and item['codes'])
     return problems

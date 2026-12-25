@@ -20,7 +20,7 @@ def evaluate(rows, published, locations):
         if any(hunt['status'] == 'Active' for hunt in published['hunts']):
             result['status'] = 'FAILED'
             result['problems'] = [{'record': 'Hunt tabs', 'source': '',
-                                   'issue': 'The Hunts, Hunt Items or Hunt Dots tab is missing, empty or has changed headers.'}]
+                                   'issue': 'The Badges, Hunt Items or Hunt Dots tab is missing, empty or has changed headers.'}]
         return result
     candidate, problems, result['warnings'] = build_hunts(rows, locations)
     if not problems:

@@ -63,7 +63,7 @@ class StatusHuntsTest(unittest.TestCase):
         self.assertEqual((hunts['status'], hunts['errors']), ('NOT_SET_UP', []))
 
     def test_failed_hunt_download_is_unavailable(self):
-        (self.sheet/'Hunts.csv').unlink()
+        (self.sheet/'Badges.csv').unlink()
         self.assertEqual(self.result()[1]['hunts']['status'], 'UNAVAILABLE')
 
     def test_trail_outcome_ignores_a_failed_hunts_job(self):

@@ -69,7 +69,7 @@ class CheckHuntsTest(unittest.TestCase):
         document = json.loads(self.published.read_text())
         document['hunts'][0]['status'] = 'Active'
         self.published.write_text(json.dumps(document))
-        (self.source/'Hunts.csv').write_text('"topic","guidance"\n"Start here","x"\n')
+        (self.source/'Badges.csv').write_text('"topic","guidance"\n"Start here","x"\n')
         self.assertEqual(check_hunts.check(self.source, self.published)['status'], 'FAILED')
 
     def test_download_error_exits_2(self):

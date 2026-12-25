@@ -1,11 +1,14 @@
 {
   "hunts": [
     {
+      "badge": "Warrington Environmental Open Spacer",
+      "id": "lions-pride-park",
       "items": [
         {
           "codes": [],
           "id": "spider-web",
           "instructions": "Find a spider web and take its picture. No spiders necessary.",
+          "lookFor": "spiderweb",
           "title": "Spider web",
           "type": "photo"
         },
@@ -13,6 +16,7 @@
           "codes": [],
           "id": "spring-flower",
           "instructions": "Find a spring flower in bloom. Take a picture.",
+          "lookFor": "flower",
           "title": "Spring flower in bloom",
           "type": "photo"
         },
@@ -27,6 +31,7 @@
           "codes": [],
           "id": "three-leaves",
           "instructions": "Find three different types of leaves. Take a picture of them together.",
+          "lookFor": "leaves",
           "title": "Three types of leaves",
           "type": "photo"
         },
@@ -41,6 +46,7 @@
           "codes": [],
           "id": "natural-objects",
           "instructions": "Find two interesting shaped natural objects, such as rocks, pinecones, or acorns. Take a picture.",
+          "lookFor": "nature",
           "title": "Two interesting natural objects",
           "type": "photo"
         },
@@ -86,11 +92,14 @@
       "status": "Draft"
     },
     {
+      "badge": "Warrington Environmental Open Spacer",
+      "id": "lower-nike-park",
       "items": [
         {
           "codes": [],
           "id": "spider-web",
           "instructions": "Find a spider web and take its picture. No spiders necessary.",
+          "lookFor": "spiderweb",
           "title": "Spider web",
           "type": "photo"
         },
@@ -98,6 +107,7 @@
           "codes": [],
           "id": "spring-flower",
           "instructions": "Find a spring flower in bloom. Take a picture.",
+          "lookFor": "flower",
           "title": "Spring flower in bloom",
           "type": "photo"
         },
@@ -112,6 +122,7 @@
           "codes": [],
           "id": "three-leaves",
           "instructions": "Find three different types of leaves. Take a picture of them together.",
+          "lookFor": "leaves",
           "title": "Three types of leaves",
           "type": "photo"
         },
@@ -126,6 +137,7 @@
           "codes": [],
           "id": "natural-objects",
           "instructions": "Find two interesting shaped natural objects, such as rocks, pinecones, or acorns. Take a picture.",
+          "lookFor": "nature",
           "title": "Two interesting natural objects",
           "type": "photo"
         },
@@ -171,11 +183,14 @@
       "status": "Draft"
     },
     {
+      "badge": "Warrington Environmental Open Spacer",
+      "id": "mill-creek-park",
       "items": [
         {
           "codes": [],
           "id": "spider-web",
           "instructions": "Find a spider web and take its picture. No spiders necessary.",
+          "lookFor": "spiderweb",
           "title": "Spider web",
           "type": "photo"
         },
@@ -183,6 +198,7 @@
           "codes": [],
           "id": "spring-flower",
           "instructions": "Find a spring flower in bloom. Take a picture.",
+          "lookFor": "flower",
           "title": "Spring flower in bloom",
           "type": "photo"
         },
@@ -197,6 +213,7 @@
           "codes": [],
           "id": "three-leaves",
           "instructions": "Find three different types of leaves. Take a picture of them together.",
+          "lookFor": "leaves",
           "title": "Three types of leaves",
           "type": "photo"
         },
@@ -211,6 +228,7 @@
           "codes": [],
           "id": "natural-objects",
           "instructions": "Find two interesting shaped natural objects, such as rocks, pinecones, or acorns. Take a picture.",
+          "lookFor": "nature",
           "title": "Two interesting natural objects",
           "type": "photo"
         },
@@ -254,11 +272,14 @@
       "status": "Draft"
     },
     {
+      "badge": "Warrington Environmental Open Spacer",
+      "id": "weisel-preserve",
       "items": [
         {
           "codes": [],
           "id": "spider-web",
           "instructions": "Find a spider web and take its picture. No spiders necessary.",
+          "lookFor": "spiderweb",
           "title": "Spider web",
           "type": "photo"
         },
@@ -266,6 +287,7 @@
           "codes": [],
           "id": "spring-flower",
           "instructions": "Find a spring flower in bloom. Take a picture.",
+          "lookFor": "flower",
           "title": "Spring flower in bloom",
           "type": "photo"
         },
@@ -280,6 +302,7 @@
           "codes": [],
           "id": "three-leaves",
           "instructions": "Find three different types of leaves. Take a picture of them together.",
+          "lookFor": "leaves",
           "title": "Three types of leaves",
           "type": "photo"
         },
@@ -294,6 +317,7 @@
           "codes": [],
           "id": "natural-objects",
           "instructions": "Find two interesting shaped natural objects, such as rocks, pinecones, or acorns. Take a picture.",
+          "lookFor": "nature",
           "title": "Two interesting natural objects",
           "type": "photo"
         },

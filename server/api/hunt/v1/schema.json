@@ -14,8 +14,10 @@
     "hunt": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["location", "name", "status", "items"],
+      "required": ["id", "badge", "location", "name", "status", "items"],
       "properties": {
+        "id": {"$ref": "#/$defs/slug"},
+        "badge": {"$ref": "#/$defs/text"},
         "location": {"$ref": "#/$defs/slug"},
         "name": {"$ref": "#/$defs/text"},
         "status": {"enum": ["Active", "Draft"]},
@@ -31,7 +33,8 @@
         "title": {"$ref": "#/$defs/text"},
         "instructions": {"$ref": "#/$defs/text"},
         "type": {"enum": ["photo", "nfc"]},
-        "codes": {"type": "array", "items": {"type": "string", "pattern": "^[2-9A-HJKMNP-Z]{5}$"}}
+        "codes": {"type": "array", "items": {"type": "string", "pattern": "^[2-9A-HJKMNP-Z]{5}$"}},
+        "lookFor": {"enum": ["spiderweb", "flower", "leaves", "nature"]}
       }
     }
   }

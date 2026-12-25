@@ -22,7 +22,7 @@ class HuntsTest(unittest.TestCase):
         self.assertIn((issue, source), [(e['issue'], e['source']) for e in errors])
 
     def activate(self, index=0):
-        self.rows['Hunts'][index]['status'] = 'Active'
+        self.rows['Badges'][index]['status'] = 'Active'
 
     def item_row(self, key):
         return next(row for row in self.rows['Hunt Items'] if row['itemKey'] == key)
@@ -41,7 +41,7 @@ class HuntsTest(unittest.TestCase):
 
     def test_missing_tab_is_not_set_up(self):  # Google returns the Guide tab instead
         self.assertTrue(tabs_present(self.rows))
-        self.rows['Hunts'] = [{'topic': 'Start here', 'guidance': 'x'}]
+        self.rows['Badges'] = [{'topic': 'Start here', 'guidance': 'x'}]
         self.assertFalse(tabs_present(self.rows))
 
     def test_absent_tab_is_not_set_up(self):
@@ -55,22 +55,22 @@ class HuntsTest(unittest.TestCase):
         self.assertEqual(self.build(), before)
 
     def test_unknown_locations(self):
-        for tab, number in (('Hunts', 2), ('Hunt Items', 9), ('Hunt Dots', 2)):
+        for tab, number in (('Badges', 2), ('Hunt Dots', 2)):
             with self.subTest(tab=tab):
                 self.rows = read_tabs(STARTER)
                 self.rows[tab][number - 2]['location'] = 'nowhere'
                 self.assertIssue('Unknown location: nowhere', f'{tab} row {number}')
 
     def test_blank_hunt_and_dot_locations(self):
-        for tab in ('Hunts', 'Hunt Dots'):
+        for tab in ('Badges', 'Hunt Dots'):
             with self.subTest(tab=tab):
                 self.rows = read_tabs(STARTER)
                 self.rows[tab][0]['location'] = ''
                 self.assertIssue('Missing location', f'{tab} row 2')
 
     def test_duplicates(self):
-        self.rows['Hunts'].append(dict(self.rows['Hunts'][0]))
-        self.assertIssue('Duplicate hunt: lions-pride-park', 'Hunts row 6')
+        self.rows['Badges'].append(dict(self.rows['Badges'][0]))
+        self.assertIssue('Duplicate badgeKey: lions-pride-park', 'Badges row 6')
         self.rows['Hunt Items'].append(dict(self.rows['Hunt Items'][0]))
         self.assertIssue('Duplicate itemKey: spider-web', 'Hunt Items row 21')
         first = self.rows['Hunt Dots'][0]
@@ -88,8 +88,27 @@ class HuntsTest(unittest.TestCase):
                 self.rows['Hunt Items'][0][field] = value
                 self.assertIssue(issue, 'Hunt Items row 2')
 
+    def test_look_for_is_published_only_when_set(self):
+        items = {item['id']: item for item in self.build()[0]['hunts'][0]['items']}
+        self.assertEqual(items['spider-web']['lookFor'], 'spiderweb')
+        self.assertNotIn('lookFor', items['invasive-plant'])
+
+    def test_look_for_column_is_optional(self):
+        for row in self.rows['Hunt Items']:
+            del row['lookFor']
+        document, errors, _ = self.build()
+        self.assertEqual(errors, [])
+        self.assertNotIn('lookFor', document['hunts'][0]['items'][0])
+
+    def test_invalid_look_for(self):
+        self.rows['Hunt Items'][0]['lookFor'] = 'dragon'
+        self.assertIssue('Invalid lookFor: dragon', 'Hunt Items row 2')
+        self.setUp()
+        self.item_row('bluebird-house')['lookFor'] = 'flower'
+        self.assertIssue('Invalid lookFor: flower', 'Hunt Items row 8')
+
     def test_invalid_hunt_and_dot_status(self):
-        for tab in ('Hunts', 'Hunt Dots'):
+        for tab in ('Badges', 'Hunt Dots'):
             with self.subTest(tab=tab):
                 self.rows = read_tabs(STARTER)
                 self.rows[tab][0]['status'] = ''
@@ -123,10 +142,33 @@ class HuntsTest(unittest.TestCase):
         self.activate()
         self.assertIssue(issue, 'Hunt Items row 10')
 
-    def test_item_count_warning(self):
-        self.item_row('lp-wetland-sign')['status'] = 'Retired'
+    def test_a_badge_needs_items(self):
+        self.rows['Badges'].append({'badgeKey': 'birds', 'badgeName': 'Birder', 'location': 'mill-creek-park', 'status': 'Draft'})
         _, errors, warnings = self.build()
-        self.assertEqual((errors, warnings), ([], ['Lions Pride Park has 9 items']))
+        self.assertEqual((errors, warnings), ([], ['No items for badge birds']))
+        self.activate(4)
+        self.assertIssue('No items for badge birds', 'Badges row 6')
+
+    def test_items_are_assigned_to_badges(self):
+        self.rows['Badges'].append({'badgeKey': 'birds', 'badgeName': 'Birder', 'location': 'mill-creek-park', 'status': 'Active'})
+        self.item_row('mc-bird-blind')['badges'] = 'mill-creek-park, birds'
+        self.item_row('bluebird-house')['badges'] += ',birds'
+        data, errors, _ = self.build()
+        self.assertEqual((errors, contract_errors(data)), ([], []))
+        birds = data['hunts'][-1]
+        self.assertEqual((birds['id'], birds['badge'], birds['name']), ('birds', 'Birder', 'Mill Creek Park'))
+        self.assertEqual([(i['id'], i['codes']) for i in birds['items']],
+                         [('bluebird-house', ['XGKJG']), ('mc-bird-blind', ['Q8THH'])])
+
+    def test_invalid_badge_values(self):
+        for tab, field, value, issue in (
+            ('Badges', 'badgeKey', 'My Badge', 'Invalid badgeKey: My Badge'), ('Badges', 'badgeName', '', 'Missing badgeName'),
+            ('Hunt Items', 'badges', ' , ', 'Missing badges'), ('Hunt Items', 'badges', 'lions-pride-park, nope', 'Unknown badge: nope'),
+        ):
+            with self.subTest(issue=issue):
+                self.rows = read_tabs(STARTER)
+                self.rows[tab][0][field] = value
+                self.assertIssue(issue, f'{tab} row 2')
 
     def test_draft_items_and_dots_only_reach_draft_hunts(self):
         self.activate()
@@ -145,7 +187,7 @@ class HuntsTest(unittest.TestCase):
         self.assertIn('YYYYY', codes['lower-nike-park'])
 
     def test_retired_rows_are_never_published(self):
-        self.rows['Hunts'][3]['status'] = 'Retired'
+        self.rows['Badges'][3]['status'] = 'Retired'
         self.item_row('spider-web')['status'] = 'Retired'
         data, _, _ = self.build()
         self.assertEqual(len(data['hunts']), 3)
