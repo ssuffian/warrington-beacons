@@ -81,7 +81,7 @@ class HuntSession(
         val waiting = awaitingName
         val saved = store.update { progress ->
             val named = progress.copy(name = name)
-            waiting?.let { (hunt, item) -> named.complete(hunt, item.id, Instant.now()) } ?: named
+            waiting?.let { (hunt, item) -> named.found(hunt, item.id) } ?: named
         }
         if (saved) awaitingName = null
         return saved
@@ -91,9 +91,9 @@ class HuntSession(
         awaitingName = null
     }
 
-    /** Takes a location rather than a [Hunt]: Android may restart the app while the camera is open. */
-    suspend fun savePhoto(location: String, itemId: String, jpeg: ByteArray): Boolean {
-        val hunt = load().hunts.find { it.location == location } ?: return false
+    /** Takes an id rather than a [Hunt]: Android may restart the app while the camera is open. */
+    suspend fun savePhoto(huntId: String, itemId: String, jpeg: ByteArray): Boolean {
+        val hunt = load().hunts.find { it.id == huntId } ?: return false
         return store.savePhoto(hunt, itemId, jpeg) && complete(hunt, itemId)
     }
 
@@ -110,12 +110,19 @@ class HuntSession(
     }
 
     /** Awards the badge if a Sheet edit removed the only items left to find. */
-    fun opened(location: String) {
-        val hunt = _data.value?.hunts?.find { it.location == location } ?: return
+    fun opened(huntId: String) {
+        val hunt = _data.value?.hunts?.find { it.id == huntId } ?: return
         store.update { it.refreshBadge(hunt, Instant.now()) }
     }
 
-    private fun complete(hunt: Hunt, itemId: String) = store.update { it.complete(hunt, itemId, Instant.now()) }
+    private fun complete(hunt: Hunt, itemId: String) = store.update { it.found(hunt, itemId) }
+
+    /** One item can finish several badges at its park. */
+    private fun HuntProgress.found(hunt: Hunt, itemId: String): HuntProgress {
+        val now = Instant.now()
+        return _data.value?.hunts.orEmpty().filter { it.progressKey == hunt.progressKey }
+            .fold(complete(hunt, itemId, now)) { progress, other -> progress.refreshBadge(other, now) }
+    }
 
     companion object {
         const val MAX_NAME = 40

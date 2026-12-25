@@ -51,11 +51,18 @@ import java.io.File
 private const val HOLD_PHONE = "Hold your phone against the dot. If a notification appears, tap it."
 
 @Composable
-fun HuntScreen(location: String, onBack: () -> Unit, onOpenHunt: (String) -> Unit, viewModel: HuntViewModel) {
+fun HuntScreen(
+    huntId: String,
+    onBack: () -> Unit,
+    onOpenHunt: (String) -> Unit,
+    onOpenBadge: (String) -> Unit,
+    viewModel: HuntViewModel,
+) {
     val context = LocalContext.current
     val data by viewModel.data.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val photoVersion by viewModel.photoVersion.collectAsStateWithLifecycle()
+    val unsurePhoto by viewModel.unsurePhoto.collectAsStateWithLifecycle()
     val messages = rememberHuntMessages(viewModel)
     val listState = rememberLazyListState()
     var enteringCode by rememberSaveable { mutableStateOf(false) }
@@ -66,18 +73,18 @@ fun HuntScreen(location: String, onBack: () -> Unit, onOpenHunt: (String) -> Uni
     var photoItem by rememberSaveable { mutableStateOf<String?>(null) }
     val camera = rememberLauncherForActivityResult(TakePicture()) { taken ->
         val item = photoItem
-        if (taken && item != null) viewModel.savePhoto(location, item, cameraUri(context))
+        if (taken && item != null) viewModel.savePhoto(huntId, item, cameraUri(context))
         photoItem = null
     }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { picked ->
         val item = photoItem
-        if (picked != null && item != null) viewModel.savePhoto(location, item, picked)
+        if (picked != null && item != null) viewModel.savePhoto(huntId, item, picked)
         photoItem = null
     }
 
-    val hunt = data?.hunts?.find { it.location == location }
-    val badge = progress.badges.find { it.location == location && hunt?.isPreview != true }
-    LaunchedEffect(hunt) { viewModel.opened(location) }
+    val hunt = data?.hunts?.find { it.id == huntId }
+    val badge = progress.badges.find { it.id == huntId && hunt?.isPreview != true }
+    LaunchedEffect(hunt) { viewModel.opened(huntId) }
     LaunchedEffect(badge) { if (badge != null) listState.animateScrollToItem(0) }
 
     Scaffold(
@@ -97,7 +104,7 @@ fun HuntScreen(location: String, onBack: () -> Unit, onOpenHunt: (String) -> Uni
                 }
                 return@LazyColumn
             }
-            badge?.let { item(key = "badge") { HuntBadgeCard(it, progress.name) } }
+            badge?.let { item(key = "badge") { HuntBadgeCard(it, progress.name, onOpen = { onOpenBadge(it.id) }) } }
             item(key = "count") {
                 Text(
                     text = (if (hunt.isPreview) "Preview: " else "") +
@@ -145,18 +152,20 @@ fun HuntScreen(location: String, onBack: () -> Unit, onOpenHunt: (String) -> Uni
             viewModel.cancelName()
             onBack()
         })
+    } else if (unsurePhoto?.huntId == huntId) {
+        UnsurePhotoDialog(unsurePhoto?.item?.title.orEmpty(), viewModel::useUnsurePhoto, viewModel::discardUnsurePhoto)
     } else if (enteringCode) {
         CodeDialog(onEnter = { code ->
             enteringCode = false
             viewModel.redeem(code) { result ->
                 result.message()?.let(viewModel::show)
-                result.huntLocation()?.takeIf { it != location }?.let(onOpenHunt)
+                result.huntId()?.takeIf { it != huntId }?.let(onOpenHunt)
             }
         }, onDismiss = { enteringCode = false })
     } else if (startingOver && hunt != null) {
         ConfirmDialog(
             title = "Start over?",
-            text = "This clears your progress and photos for ${hunt.name}. You keep any badge you earned.",
+            text = "This clears your progress and photos for ${hunt.name}. You keep any badge you earned, with its photos.",
             confirm = "Start over",
             onConfirm = { viewModel.startOver(hunt) },
             onDismiss = { startingOver = false },

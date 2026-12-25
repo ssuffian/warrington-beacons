@@ -14,6 +14,8 @@ import SwiftUI
 struct MainView: View {
     
     @Environment(UserData.self) var userData
+    @Environment(HuntService.self) private var hunts
+    @State private var huntPath: [HuntRoute] = []
     @State private var selection = 0
     @State private var aboutDismissed = false
     @State private var showSplash = true
@@ -76,7 +78,7 @@ struct MainView: View {
                             self.userData.mainMapSelectedLandmark = nil
                         }
     
-                        TrailListView().environment(self.userData)
+                        TrailListView(huntPath: $huntPath).environment(self.userData)
                             .tabItem {
                                 VStack {
                                     Image(systemName: "mappin.and.ellipse")
@@ -129,6 +131,7 @@ struct MainView: View {
                         }
                         UpdateCheck.check { self.newerApiVersion = $0 }
                     }
+                    .task(id: hunts.pendingLink) { await self.openTappedDot() }
                     .alert("Update available", isPresented: Binding(
                         get: { self.newerApiVersion != nil && !self.showSplash && !self.showWelcome },
                         set: { if !$0 { self.dismissUpdatePrompt() } }
@@ -184,6 +187,14 @@ struct MainView: View {
             }
     }
         
+    /// Credits a tapped dot and shows its hunt. Runs only once splash and welcome are done.
+    private func openTappedDot() async {
+        guard let result = await hunts.redeemPending() else { return }
+        hunts.message = result.message
+        selection = 1
+        huntPath = [.list] + (result.hunt.map { [.hunt($0.id)] } ?? [])
+    }
+
     /// Asks once per newer version, whether the visitor updates or not.
     private func dismissUpdatePrompt() {
         if let version = newerApiVersion { UpdateCheck.dismiss(version) }
@@ -257,6 +268,6 @@ struct MainView: View {
 struct MainView_Previews: PreviewProvider {
     static var previews: some View {
         let userData = UserData.shared
-        return MainView().environment(userData)
+        return MainView().environment(userData).environment(HuntService.shared)
     }
 }

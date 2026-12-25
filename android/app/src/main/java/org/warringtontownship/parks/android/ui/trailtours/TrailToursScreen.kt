@@ -74,7 +74,7 @@ fun TrailToursScreen(
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("Scavenger Hunt", style = MaterialTheme.typography.titleLarge)
                             Text(
-                                "Find 10 things at a park and earn a badge.",
+                                "Find things at a park and earn a badge.",
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }

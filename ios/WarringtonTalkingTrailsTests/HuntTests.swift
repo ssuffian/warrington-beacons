@@ -9,8 +9,8 @@
 import XCTest
 @testable import WarringtonTalkingTrails
 
-private func hunt(_ location: String = "park", status: String = "Active", count: Int = 10, code: String = "AB2CD") -> Hunt {
-    Hunt(location: location, name: "Park \(location)", status: status, items: (0..<count).map { index in
+private func hunt(_ location: String = "park", status: String = "Active", count: Int = 10, code: String = "AB2CD", id: String? = nil) -> Hunt {
+    Hunt(id: id ?? location, badge: "Badge \(id ?? location)", location: location, name: "Park \(location)", status: status, items: (0..<count).map { index in
         let last = index == count - 1
         return HuntItem(id: "i\(index + 1)", title: "Item \(index + 1)", instructions: "Find it",
                         type: last ? "nfc" : "photo", codes: last ? [code] : [])
@@ -60,7 +60,12 @@ final class HuntProgressTests: XCTestCase {
         for item in hunt().items.dropLast() { progress.complete(hunt(), itemId: item.id, now: day1) }
         XCTAssertTrue(progress.badges.isEmpty)
         progress.complete(hunt(), itemId: "i10", now: day2)
-        XCTAssertEqual(progress.badges, [HuntBadge(location: "park", parkName: "Park park", earnedAt: day2)])
+        XCTAssertEqual(progress.badges.map { [$0.id, $0.name, $0.parkName] }, [["park", "Badge park", "Park park"]])
+        XCTAssertEqual(progress.badges[0].earnedAt, day2)
+        // Copied into the badge, so it still shows what was found after the hunt changes.
+        XCTAssertEqual(progress.badges[0].items.count, 10)
+        XCTAssertEqual(progress.badges[0].items.first, HuntBadgeItem(id: "i1", title: "Item 1", isPhoto: true, foundAt: day1))
+        XCTAssertEqual(progress.badges[0].items.last, HuntBadgeItem(id: "i10", title: "Item 10", isPhoto: false, foundAt: day2))
     }
 
     func testCompletingAgainKeepsTheFirstDate() {
@@ -114,6 +119,21 @@ final class HuntProgressTests: XCTestCase {
         XCTAssertFalse(progress.isFound(hunt("b"), itemId: "i1"))
     }
 
+    func testAnItemSharedByTwoBadgesAtAParkCountsForBoth() {
+        let big = hunt()
+        var small = hunt(id: "small")
+        small.items = Array(big.items.prefix(2))
+        var progress = HuntProgress()
+        progress.complete(big, itemId: "i1", now: day1)
+        progress.complete(big, itemId: "i2", now: day1)
+        progress.refreshBadge(small, now: day1)
+        XCTAssertEqual(progress.badges.map(\.id), ["small"])
+        small.items.removeLast()
+        progress.startOver(small)
+        XCTAssertFalse(progress.isFound(big, itemId: "i1"))
+        XCTAssertTrue(progress.isFound(big, itemId: "i2"))
+    }
+
     func testAnEmptyHuntIsNeverComplete() {
         var progress = HuntProgress()
         progress.refreshBadge(hunt(count: 0), now: day1)
@@ -158,6 +178,32 @@ final class HuntStoreTests: XCTestCase {
         let store = HuntStore(root: root)
         XCTAssertTrue(store.savePhoto(hunt(status: "Draft"), itemId: "i1", jpeg: Data([1])))
         XCTAssertNil(store.photoURL(hunt(), itemId: "i1"))
+    }
+
+    func testABadgeKeepsItsPhotosAfterStartingOver() throws {
+        let small = hunt(count: 2)
+        let store = HuntStore(root: root)
+        XCTAssertTrue(store.savePhoto(small, itemId: "i1", jpeg: Data([7])))
+        XCTAssertTrue(store.update { $0.complete(small, itemId: "i1", now: day1); $0.complete(small, itemId: "i2", now: day1) })
+        store.update { $0.startOver(small) }
+        store.deletePhotos(small)
+        XCTAssertTrue(store.savePhoto(small, itemId: "i1", jpeg: Data([9])))
+        let reopened = HuntStore(root: root)
+        let badge = try XCTUnwrap(reopened.progress.badges.first)
+        XCTAssertEqual(try reopened.badgePhotoURL(badge, itemId: "i1").map { try Data(contentsOf: $0) }, Data([7]))
+        XCTAssertNil(reopened.badgePhotoURL(badge, itemId: "i2"))
+        reopened.deleteAll()
+        XCTAssertNil(reopened.badgePhotoURL(badge, itemId: "i1"))
+    }
+
+    func testABadgeWhosePhotosCannotBeCopiedIsNotAwardedYet() throws {
+        let small = hunt(count: 2)
+        let store = HuntStore(root: root)
+        XCTAssertTrue(store.savePhoto(small, itemId: "i1", jpeg: Data([7])))
+        store.update { $0.complete(small, itemId: "i1", now: day1) }
+        try Data("in the way".utf8).write(to: root.appendingPathComponent("photos/badge.park"))
+        XCTAssertFalse(store.update { $0.complete(small, itemId: "i2", now: day1) })
+        XCTAssertTrue(store.progress.badges.isEmpty)
     }
 
     func testDeletesOnePhotoOneHuntOrEverything() throws {
@@ -303,6 +349,24 @@ final class HuntServiceTests: XCTestCase {
         XCTAssertEqual(result.hunt?.isPreview, true)
     }
 
+    func testOneDotCountsForEveryBadgeAtTheParkThatUsesIt() async {
+        var dotOnly = hunt(id: "dots")
+        dotOnly.items = [hunt().items[9]]
+        serve([hunt(), dotOnly])
+        let service = service()
+        XCTAssertTrue(service.setName("Sam"))
+        _ = await service.redeem("AB2CD")
+        XCTAssertEqual(service.store.progress.badges.map(\.id), ["dots"])
+    }
+
+    func testAnActiveHuntIsPreferredOverADraftThatSharesItsDot() async {
+        serve([hunt(status: "Draft", id: "next"), hunt()])
+        let service = service()
+        XCTAssertTrue(service.setName("Sam"))
+        let result = await service.redeem("AB2CD")
+        XCTAssertEqual(result.hunt?.id, "park")
+    }
+
     func testNamesMustBeOneToFortyCharacters() {
         let service = service()
         XCTAssertFalse(service.setName("   "))
@@ -337,5 +401,34 @@ final class HuntServiceTests: XCTestCase {
         _ = await later.load()
         later.opened("park")
         XCTAssertEqual(later.store.progress.badges.count, 1)
+    }
+}
+
+final class PhotoCheckTests: XCTestCase {
+    func testAcceptsAPhotoWithAnyExpectedLabel() {
+        XCTAssertFalse(PhotoCheck.isUnsure("spiderweb", found: ["outdoor", "spiderweb"]))
+        XCTAssertFalse(PhotoCheck.isUnsure("flower", found: ["blossom"]))
+        XCTAssertFalse(PhotoCheck.isUnsure("leaves", found: ["foliage"]))
+        XCTAssertFalse(PhotoCheck.isUnsure("nature", found: ["rocks"]))
+    }
+
+    func testAsksAboutAPhotoWithoutOne() {
+        XCTAssertTrue(PhotoCheck.isUnsure("spiderweb", found: ["interior_room"]))
+        XCTAssertTrue(PhotoCheck.isUnsure("flower", found: []))
+    }
+
+    func testRecognitionRunsOnAPhoto() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "field-photo", withExtension: "jpg"))
+        let found = await PhotoCheck.labels(in: try Data(contentsOf: url))
+        let labels = try XCTUnwrap(found, "Recognition should run")
+        // Which labels it finds is only meaningful on a real iPhone: the simulator's differ.
+        XCTAssertFalse(labels.isEmpty)
+        XCTAssertTrue(PhotoCheck.isUnsure("spiderweb", found: labels))
+    }
+
+    func testNeverAsksWhenItCannotTell() {
+        XCTAssertFalse(PhotoCheck.isUnsure(nil, found: ["interior_room"]))
+        XCTAssertFalse(PhotoCheck.isUnsure("flower", found: nil))
+        XCTAssertFalse(PhotoCheck.isUnsure("something-newer", found: ["interior_room"]))
     }
 }

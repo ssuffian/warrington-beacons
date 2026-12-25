@@ -3,7 +3,18 @@ package org.warringtontownship.parks.android.hunt
 import java.time.Instant
 
 /** An earned certificate. It stays even if the hunt later changes or is retired. */
-data class HuntBadge(val location: String, val parkName: String, val earnedAt: String)
+data class HuntBadge(
+    /** The id of the hunt that earned it. */
+    val id: String,
+    val name: String,
+    val location: String,
+    val parkName: String,
+    val earnedAt: String,
+    val items: List<HuntBadgeItem>,
+)
+
+/** What was found for a badge. [HuntStore] keeps the badge's own copy of each photo. */
+data class HuntBadgeItem(val id: String, val title: String, val isPhoto: Boolean, val foundAt: String)
 
 /** Everything a visitor has done, kept only on this phone. Dates are ISO-8601. */
 data class HuntProgress(
@@ -26,12 +37,15 @@ data class HuntProgress(
     fun uncomplete(hunt: Hunt, itemId: String): HuntProgress =
         copy(completed = completed + (hunt.progressKey to (completed[hunt.progressKey].orEmpty() - itemId)))
 
-    fun startOver(hunt: Hunt): HuntProgress = copy(completed = completed - hunt.progressKey)
+    fun startOver(hunt: Hunt): HuntProgress =
+        copy(completed = completed + (hunt.progressKey to (completed[hunt.progressKey].orEmpty() - hunt.items.map { it.id })))
 
     /** Awards a finished hunt's badge. Also used on opening, since a Sheet edit can finish a hunt. */
     fun refreshBadge(hunt: Hunt, now: Instant): HuntProgress {
         val finished = hunt.items.isNotEmpty() && foundCount(hunt) == hunt.items.size
-        if (hunt.isPreview || !finished || badges.any { it.location == hunt.location }) return this
-        return copy(badges = badges + HuntBadge(hunt.location, hunt.name, now.toString()))
+        if (hunt.isPreview || !finished || badges.any { it.id == hunt.id }) return this
+        val found = completed.getValue(hunt.progressKey)
+        val items = hunt.items.map { HuntBadgeItem(it.id, it.title, it.isPhoto, found.getValue(it.id)) }
+        return copy(badges = badges + HuntBadge(hunt.id, hunt.badge, hunt.location, hunt.name, now.toString(), items))
     }
 }

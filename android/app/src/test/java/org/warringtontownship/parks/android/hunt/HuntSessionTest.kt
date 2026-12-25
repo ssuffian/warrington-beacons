@@ -93,6 +93,22 @@ class HuntSessionTest {
     }
 
     @Test
+    fun `one dot counts for every badge at the park that uses it`() = runBlocking {
+        val dotOnly = hunt(id = "dots").copy(items = hunt().items.takeLast(1))
+        served = HuntData(listOf(hunt(), dotOnly))
+        session.setName("Sam")
+        session.redeem("AB2CD")
+        assertEquals(listOf("dots"), store.progress.value.badges.map { it.id })
+    }
+
+    @Test
+    fun `an active hunt is preferred over a draft that shares its dot`() = runBlocking {
+        served = HuntData(listOf(hunt(id = "next", status = "Draft"), hunt()))
+        session.setName("Sam")
+        assertEquals("park", (session.redeem("AB2CD") as RedeemResult.Found).hunt.id)
+    }
+
+    @Test
     fun `names must be 1 to 40 characters`() = runBlocking {
         assertFalse(session.setName("   "))
         assertFalse(session.setName("x".repeat(41)))

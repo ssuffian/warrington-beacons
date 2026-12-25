@@ -94,3 +94,15 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+/** A nudge, never a refusal: recognition misses plenty of real finds. */
+@Composable
+fun UnsurePhotoDialog(itemTitle: String, onUse: () -> Unit, onDiscard: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDiscard,
+        title = { Text("Use this photo?") },
+        text = { Text("We're not sure it shows this item: $itemTitle. You can use it anyway.") },
+        confirmButton = { TextButton(onClick = onUse) { Text("Use photo") } },
+        dismissButton = { TextButton(onClick = onDiscard) { Text("Try again") } },
+    )
+}

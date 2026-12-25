@@ -103,6 +103,7 @@ dependencies {
     implementation(libs.osmdroid)
 
     implementation(libs.coil.compose)
+    implementation(libs.mlkit.image.labeling)
 
     implementation(libs.altbeacon)
 

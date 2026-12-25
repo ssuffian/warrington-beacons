@@ -15,3 +15,4 @@
 -keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntItem { <fields>; <init>(...); }
 -keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntProgress { <fields>; <init>(...); }
 -keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntBadge { <fields>; <init>(...); }
+-keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntBadgeItem { <fields>; <init>(...); }

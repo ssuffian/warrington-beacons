@@ -1,7 +1,9 @@
 package org.warringtontownship.parks.android.hunt
 
 /** A hunt of photo items i1..iN, with the last one an NFC item. */
-fun hunt(location: String = "park", status: String = "Active", count: Int = 10, code: String = "AB2CD") = Hunt(
+fun hunt(location: String = "park", status: String = "Active", count: Int = 10, code: String = "AB2CD", id: String = location) = Hunt(
+    id = id,
+    badge = "Badge $id",
     location = location,
     name = "Park $location",
     status = status,
@@ -11,6 +13,6 @@ fun hunt(location: String = "park", status: String = "Active", count: Int = 10, 
     },
 )
 
-const val HUNTS_JSON = """{"hunts":[{"location":"park","name":"Park","status":"Active","items":[
-{"id":"web","title":"Web","instructions":"Find it","type":"photo","codes":[]},
+const val HUNTS_JSON = """{"hunts":[{"id":"park","badge":"Spotter","location":"park","name":"Park","status":"Active","items":[
+{"id":"web","title":"Web","instructions":"Find it","type":"photo","codes":[],"lookFor":"spiderweb"},
 {"id":"dot","title":"Dot","instructions":"Tag it","type":"nfc","codes":["AB2CD"]}]}]}"""

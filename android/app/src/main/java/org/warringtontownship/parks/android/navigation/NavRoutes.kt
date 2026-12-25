@@ -31,8 +31,10 @@ object NavRoutes {
 
     // Scavenger hunts, inside the Trail Tours tab
     const val HUNTS = "hunts"
-    const val HUNT = "hunt/{location}"
-    fun hunt(location: String) = "hunt/${Uri.encode(location)}"
+    const val HUNT = "hunt/{id}"
+    fun hunt(id: String) = "hunt/${Uri.encode(id)}"
+    const val HUNT_BADGE = "hunt-badge/{id}"
+    fun huntBadge(id: String) = "hunt-badge/${Uri.encode(id)}"
 
     // About
     const val ABOUT = "about"

@@ -62,7 +62,7 @@ final class HuntService {
 
     var activeHunts: [Hunt] { data?.hunts.filter { !$0.isPreview } ?? [] }
 
-    func hunt(at location: String) -> Hunt? { data?.hunts.first { $0.location == location } }
+    func hunt(id: String) -> Hunt? { data?.hunts.first { $0.id == id } }
 
     /// Loads once: from the network, else the last good copy, else the copy shipped in the app.
     @discardableResult
@@ -130,7 +130,7 @@ final class HuntService {
         let waiting = awaitingName
         let saved = store.update { progress in
             progress.name = name
-            if let (hunt, item) = waiting { progress.complete(hunt, itemId: item.id, now: Date()) }
+            if let (hunt, item) = waiting { found(hunt, item.id, in: &progress) }
         }
         if saved { awaitingName = nil }
         return saved
@@ -155,18 +155,30 @@ final class HuntService {
     }
 
     /// Awards the badge if a Sheet edit removed the only items left to find.
-    func opened(_ location: String) {
-        guard let hunt = hunt(at: location) else { return }
+    func opened(_ huntId: String) {
+        guard let hunt = hunt(id: huntId) else { return }
         store.update { $0.refreshBadge(hunt, now: Date()) }
     }
 
     private func complete(_ hunt: Hunt, _ itemId: String) -> Bool {
-        store.update { $0.complete(hunt, itemId: itemId, now: Date()) }
+        store.update { found(hunt, itemId, in: &$0) }
+    }
+
+    /// One item can finish several badges at its park.
+    private func found(_ hunt: Hunt, _ itemId: String, in progress: inout HuntProgress) {
+        let now = Date()
+        progress.complete(hunt, itemId: itemId, now: now)
+        for other in data?.hunts ?? [] where other.progressKey == hunt.progressKey {
+            progress.refreshBadge(other, now: now)
+        }
     }
 }
 
 extension HuntService {
     static let shared: HuntService = {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-hunt-test-data") { return uiTest }
+        #endif
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return HuntService(
             store: HuntStore(root: support.appendingPathComponent("Hunt")),
@@ -188,3 +200,19 @@ extension HuntService {
             })
     }()
 }
+
+#if DEBUG
+extension HuntService {
+    /// For testScavengerHunt: one short active hunt and an empty temporary folder.
+    private static var uiTest: HuntService {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let hunt = Hunt(id: "test", badge: "Test Spotter", location: "test", name: "Test Park", status: "Active", items: [
+            HuntItem(id: "web", title: "Test web", instructions: "Find a web.", type: "photo", codes: [], lookFor: "spiderweb"),
+            HuntItem(id: "dot", title: "Test dot", instructions: "Find the dot.", type: "nfc", codes: ["AB2CD"])
+        ])
+        return HuntService(store: HuntStore(root: folder), savedCopy: folder.appendingPathComponent("hunts.json"),
+                           bundledCopy: { try JSONEncoder().encode(HuntData(hunts: [hunt])) },
+                           fetch: { throw URLError(.notConnectedToInternet) })
+    }
+}
+#endif

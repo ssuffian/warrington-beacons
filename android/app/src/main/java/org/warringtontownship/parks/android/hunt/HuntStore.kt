@@ -23,6 +23,7 @@ class HuntStore(private val root: File) {
     fun update(change: (HuntProgress) -> HuntProgress): Boolean {
         val next = change(_progress.value)
         if (next == _progress.value) return true
+        if (!(next.badges - _progress.value.badges.toSet()).all(::keepPhotos)) return false
         if (!write(progressFile, Gson().toJson(next).toByteArray())) return false
         _progress.value = next
         return true
@@ -37,8 +38,24 @@ class HuntStore(private val root: File) {
     }
 
     fun deletePhotos(hunt: Hunt) {
-        File(photos, hunt.progressKey).deleteRecursively()
+        hunt.items.forEach { deletePhoto(hunt, it.id) }
     }
+
+    /** The photo as it was when the badge was earned. */
+    fun badgePhotoFile(badge: HuntBadge, itemId: String): File? =
+        File(badgeFolder(badge), "$itemId.jpg").takeIf { it.isFile }
+
+    /** Copies a new badge's photos, so starting over or retaking one leaves the badge's proof alone. */
+    private fun keepPhotos(badge: HuntBadge): Boolean = badge.items.filter { it.isPhoto }.all { item ->
+        val photo = File(File(photos, badge.location), "${item.id}.jpg")
+        try {
+            !photo.isFile || write(File(badgeFolder(badge), photo.name), photo.readBytes())
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    private fun badgeFolder(badge: HuntBadge) = File(photos, "badge.${badge.id}")
 
     @Synchronized
     fun deleteAll() {
@@ -54,7 +71,10 @@ class HuntStore(private val root: File) {
         Gson().fromJson(progressFile.readText(), HuntProgress::class.java)?.takeIf { saved ->
             saved.name != null && saved.completed != null && saved.completed.values.all { it != null } &&
                 saved.badges != null && saved.badges.all {
-                    it != null && it.location != null && it.parkName != null && it.earnedAt != null
+                    it != null && it.id != null && it.name != null && it.location != null && it.parkName != null &&
+                        it.earnedAt != null && it.items != null && it.items.all { item ->
+                            item != null && item.id != null && item.title != null && item.foundAt != null
+                        }
                 }
         } ?: HuntProgress()
     } catch (_: IOException) {

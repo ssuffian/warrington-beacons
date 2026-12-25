@@ -83,7 +83,12 @@ fun rememberHuntMessages(viewModel: HuntViewModel): SnackbarHostState {
 }
 
 @Composable
-fun HuntListScreen(onBack: () -> Unit, onOpenHunt: (String) -> Unit, viewModel: HuntViewModel) {
+fun HuntListScreen(
+    onBack: () -> Unit,
+    onOpenHunt: (String) -> Unit,
+    onOpenBadge: (String) -> Unit,
+    viewModel: HuntViewModel,
+) {
     val data by viewModel.data.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val messages = rememberHuntMessages(viewModel)
@@ -102,26 +107,29 @@ fun HuntListScreen(onBack: () -> Unit, onOpenHunt: (String) -> Unit, viewModel: 
         ) {
             item {
                 Text(
-                    text = "Find all the items at a park to earn a Warrington Environmental Open Spacer badge.",
+                    text = "Find all the items in a hunt to earn its badge.",
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
-            items(progress.badges, key = { "badge-${it.location}" }) { HuntBadgeCard(it, progress.name) }
+            items(progress.badges, key = { "badge-${it.id}" }) {
+                HuntBadgeCard(it, progress.name, onOpen = { onOpenBadge(it.id) })
+            }
             if (data == null) item { HuntsLoading() }
             if (data != null && hunts.isEmpty()) {
                 item { Text("There are no hunts right now.", modifier = Modifier.padding(vertical = 16.dp)) }
             }
-            items(hunts, key = { it.location }) { hunt ->
+            items(hunts, key = { it.id }) { hunt ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clickable { onOpenHunt(hunt.location) },
+                        .clickable { onOpenHunt(hunt.id) },
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(hunt.name, style = MaterialTheme.typography.titleLarge)
+                        Text(hunt.badge, style = MaterialTheme.typography.bodyMedium)
                         Text(
                             "${progress.foundCount(hunt)} of ${hunt.items.size}",
                             style = MaterialTheme.typography.bodyMedium,
@@ -157,7 +165,7 @@ fun HuntListScreen(onBack: () -> Unit, onOpenHunt: (String) -> Unit, viewModel: 
             dialog = null
             viewModel.redeem(code) { result ->
                 result.message()?.let(viewModel::show)
-                result.huntLocation()?.let(onOpenHunt)
+                result.huntId()?.let(onOpenHunt)
             }
         }, onDismiss = { dialog = null })
         ListDialog.DELETE -> ConfirmDialog(
@@ -171,9 +179,9 @@ fun HuntListScreen(onBack: () -> Unit, onOpenHunt: (String) -> Unit, viewModel: 
     }
 }
 
-fun RedeemResult.huntLocation(): String? = when (this) {
-    is RedeemResult.Found -> hunt.location
-    is RedeemResult.AlreadyFound -> hunt.location
-    is RedeemResult.NeedsName -> hunt.location
+fun RedeemResult.huntId(): String? = when (this) {
+    is RedeemResult.Found -> hunt.id
+    is RedeemResult.AlreadyFound -> hunt.id
+    is RedeemResult.NeedsName -> hunt.id
     RedeemResult.Unknown, RedeemResult.NotSaved -> null
 }

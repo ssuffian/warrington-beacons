@@ -19,7 +19,13 @@ class HuntProgressTest {
         val nine = hunt.items.dropLast(1).fold(HuntProgress()) { p, i -> p.complete(hunt, i.id, day1) }
         assertTrue(nine.badges.isEmpty())
         val done = nine.complete(hunt, "i10", day2)
-        assertEquals(listOf(HuntBadge("park", "Park park", day2.toString())), done.badges)
+        val badge = done.badges.single()
+        assertEquals(listOf("park", "Badge park", "Park park", day2.toString()),
+            listOf(badge.id, badge.name, badge.parkName, badge.earnedAt))
+        // Copied into the badge, so it still shows what was found after the hunt changes.
+        assertEquals(10, badge.items.size)
+        assertEquals(HuntBadgeItem("i1", "Item 1", isPhoto = true, foundAt = day1.toString()), badge.items.first())
+        assertEquals(HuntBadgeItem("i10", "Item 10", isPhoto = false, foundAt = day2.toString()), badge.items.last())
     }
 
     @Test
@@ -73,6 +79,18 @@ class HuntProgressTest {
         val progress = HuntProgress().complete(hunt("a"), "i1", day1)
         assertTrue(progress.isFound(hunt("a"), "i1"))
         assertFalse(progress.isFound(hunt("b"), "i1"))
+    }
+
+    @Test
+    fun `an item shared by two badges at a park counts for both`() {
+        val big = hunt()
+        val small = hunt(id = "small").copy(items = big.items.take(2))
+        val progress = HuntProgress().complete(big, "i1", day1).complete(big, "i2", day1).refreshBadge(small, day1)
+        assertEquals(listOf("small"), progress.badges.map { it.id })
+        val restarted = progress.startOver(small)
+        assertEquals(0, restarted.foundCount(small))
+        assertEquals(1, HuntProgress().completeAll(big).startOver(small.copy(items = small.items.take(1)))
+            .completed.getValue("park").keys.count { it == "i2" })
     }
 
     @Test

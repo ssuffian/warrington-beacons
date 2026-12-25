@@ -51,6 +51,10 @@
             </intent-filter>
         </activity>
 
+        <!-- Has Google Play services fetch the photo recognizer when the app is installed,
+             since trails have little signal. Without it, hunt photos are simply not checked. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ica" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.huntcamera"

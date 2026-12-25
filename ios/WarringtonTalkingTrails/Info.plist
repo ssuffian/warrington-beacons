@@ -35,6 +35,8 @@
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Bluetooth helps detect trail beacons and show information about nearby landmarks.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera is used to take scavenger hunt photos, which stay on this device.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location is used on this device to show your position on the trail map and detect nearby trail beacons.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

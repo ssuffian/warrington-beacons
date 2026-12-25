@@ -15,7 +15,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.warringtontownship.parks.android.hunt.Hunt
+import org.warringtontownship.parks.android.hunt.HuntBadge
+import org.warringtontownship.parks.android.hunt.HuntItem
 import org.warringtontownship.parks.android.hunt.HuntSession
+import org.warringtontownship.parks.android.hunt.PhotoCheck
 import org.warringtontownship.parks.android.hunt.RedeemResult
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -46,6 +49,9 @@ class HuntViewModel @Inject constructor(
     private val _photoVersion = MutableStateFlow(0)
     val photoVersion: StateFlow<Int> = _photoVersion.asStateFlow()
 
+    private val _unsurePhoto = MutableStateFlow<UnsurePhoto?>(null)
+    val unsurePhoto: StateFlow<UnsurePhoto?> = _unsurePhoto.asStateFlow()
+
     init {
         viewModelScope.launch { session.load() }
     }
@@ -54,7 +60,7 @@ class HuntViewModel @Inject constructor(
 
     fun messageShown() = session.messageShown()
 
-    fun opened(location: String) = session.opened(location)
+    fun opened(huntId: String) = session.opened(huntId)
 
     fun setName(name: String): Boolean = session.setName(name)
 
@@ -66,16 +72,39 @@ class HuntViewModel @Inject constructor(
 
     fun photoFile(hunt: Hunt, itemId: String): File? = session.store.photoFile(hunt, itemId)
 
-    fun savePhoto(location: String, itemId: String, photo: Uri) {
+    fun savePhoto(huntId: String, itemId: String, photo: Uri) {
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                val jpeg = shrink(photo)
-                cameraFile(context).delete()
-                jpeg != null && session.savePhoto(location, itemId, jpeg)
+            val item = session.load().hunts.find { it.id == huntId }?.items?.find { it.id == itemId }
+            val bitmap = withContext(Dispatchers.IO) { shrink(photo).also { cameraFile(context).delete() } }
+            if (item == null || bitmap == null) return@launch show(PHOTO_FAILED)
+            val jpeg = withContext(Dispatchers.Default) {
+                ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
             }
-            if (saved) _photoVersion.value++ else show(PHOTO_FAILED)
+            val labels = if (PhotoCheck.canCheck(item.lookFor)) PhotoCheck.labels(bitmap) else null
+            if (PhotoCheck.isUnsure(item.lookFor, labels)) {
+                _unsurePhoto.value = UnsurePhoto(huntId, item, jpeg)
+            } else {
+                save(huntId, itemId, jpeg)
+            }
         }
     }
+
+    fun useUnsurePhoto() {
+        val photo = _unsurePhoto.value ?: return
+        _unsurePhoto.value = null
+        viewModelScope.launch { save(photo.huntId, photo.item.id, photo.jpeg) }
+    }
+
+    fun discardUnsurePhoto() {
+        _unsurePhoto.value = null
+    }
+
+    private suspend fun save(huntId: String, itemId: String, jpeg: ByteArray) {
+        val saved = withContext(Dispatchers.IO) { session.savePhoto(huntId, itemId, jpeg) }
+        if (saved) _photoVersion.value++ else show(PHOTO_FAILED)
+    }
+
+    fun badgePhotoFile(badge: HuntBadge, itemId: String): File? = session.store.badgePhotoFile(badge, itemId)
 
     fun removePhoto(hunt: Hunt, itemId: String) {
         if (session.removePhoto(hunt, itemId)) _photoVersion.value++ else show(NOT_SAVED)
@@ -88,9 +117,9 @@ class HuntViewModel @Inject constructor(
     fun deleteEverything() = session.store.deleteAll()
 
     /** Re-encoding also drops the photo's location and other embedded details. */
-    private fun shrink(photo: Uri): ByteArray? = try {
+    private fun shrink(photo: Uri): Bitmap? = try {
         val source = ImageDecoder.createSource(context.contentResolver, photo)
-        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val scale = MAX_SIDE.toFloat() / maxOf(info.size.width, info.size.height)
             if (scale < 1) {
@@ -100,7 +129,6 @@ class HuntViewModel @Inject constructor(
                 )
             }
         }
-        ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
     } catch (_: IOException) {
         null
     } catch (_: SecurityException) {
@@ -111,6 +139,9 @@ class HuntViewModel @Inject constructor(
         const val MAX_SIDE = 1600
     }
 }
+
+/** A photo waiting for the visitor to say whether to use it. */
+class UnsurePhoto(val huntId: String, val item: HuntItem, val jpeg: ByteArray)
 
 /** Where the camera app writes; deleted once the photo is copied into hunt storage. */
 fun cameraFile(context: Context): File = File(context.cacheDir, "hunt_camera/photo.jpg")

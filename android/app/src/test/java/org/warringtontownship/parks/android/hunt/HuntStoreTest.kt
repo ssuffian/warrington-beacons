@@ -60,6 +60,34 @@ class HuntStoreTest {
     }
 
     @Test
+    fun `a badge keeps its photos after starting over`() {
+        val hunt = hunt(count = 2)
+        val store = HuntStore(root)
+        store.savePhoto(hunt, "i1", byteArrayOf(7))
+        assertTrue(store.update { it.complete(hunt, "i1", now).complete(hunt, "i2", now) })
+        store.update { it.startOver(hunt) }
+        store.deletePhotos(hunt)
+        store.savePhoto(hunt, "i1", byteArrayOf(9))
+        val reopened = HuntStore(root)
+        val badge = reopened.progress.value.badges.single()
+        assertArrayEquals(byteArrayOf(7), reopened.badgePhotoFile(badge, "i1")?.readBytes())
+        assertNull(reopened.badgePhotoFile(badge, "i2"))
+        reopened.deleteAll()
+        assertNull(reopened.badgePhotoFile(badge, "i1"))
+    }
+
+    @Test
+    fun `a badge whose photos cannot be copied is not awarded yet`() {
+        val hunt = hunt(count = 2)
+        val store = HuntStore(root)
+        store.savePhoto(hunt, "i1", byteArrayOf(7))
+        store.update { it.complete(hunt, "i1", now) }
+        File(root, "photos/badge.park").writeText("in the way")
+        assertFalse(store.update { it.complete(hunt, "i2", now) })
+        assertTrue(store.progress.value.badges.isEmpty())
+    }
+
+    @Test
     fun `deletes one photo, one hunt or everything`() {
         val store = HuntStore(root)
         val (a, b) = hunt("a") to hunt("b")

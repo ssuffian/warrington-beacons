@@ -34,7 +34,7 @@ import org.warringtontownship.parks.android.hunt.HuntSession
 import org.warringtontownship.parks.android.navigation.AppNavHost
 import org.warringtontownship.parks.android.navigation.BottomNavItem
 import org.warringtontownship.parks.android.navigation.NavRoutes
-import org.warringtontownship.parks.android.ui.hunt.huntLocation
+import org.warringtontownship.parks.android.ui.hunt.huntId
 import org.warringtontownship.parks.android.ui.hunt.message
 import org.warringtontownship.parks.android.ui.theme.WarringtonParksTheme
 import org.warringtontownship.parks.android.ui.update.UpdatePrompt
@@ -136,6 +136,6 @@ private fun OpenHuntDots(session: HuntSession, navController: NavHostController)
             launchSingleTop = true
         }
         navController.navigate(NavRoutes.HUNTS)
-        result.huntLocation()?.let { navController.navigate(NavRoutes.hunt(it)) }
+        result.huntId()?.let { navController.navigate(NavRoutes.hunt(it)) }
     }
 }

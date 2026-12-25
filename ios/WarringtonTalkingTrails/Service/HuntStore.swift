@@ -12,6 +12,7 @@ import Observation
 final class HuntStore {
     private(set) var progress: HuntProgress
     @ObservationIgnored private let root: URL
+    private var photos: URL { root.appendingPathComponent("photos") }
     private var progressFile: URL { root.appendingPathComponent("progress.json") }
 
     init(root: URL) {
@@ -26,7 +27,8 @@ final class HuntStore {
         var next = progress
         change(&next)
         if next == progress { return true }
-        guard let data = try? JSONEncoder().encode(next), write(data, to: progressFile) else { return false }
+        let earned = next.badges.filter { !progress.badges.contains($0) }
+        guard earned.allSatisfy(keepPhotos), let data = try? JSONEncoder().encode(next), write(data, to: progressFile) else { return false }
         progress = next
         return true
     }
@@ -45,7 +47,27 @@ final class HuntStore {
     }
 
     func deletePhotos(_ hunt: Hunt) {
-        try? FileManager.default.removeItem(at: folder(hunt))
+        for item in hunt.items { deletePhoto(hunt, itemId: item.id) }
+    }
+
+    /// The photo as it was when the badge was earned.
+    func badgePhotoURL(_ badge: HuntBadge, itemId: String) -> URL? {
+        let url = badgePath(badge, itemId)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// Copies a new badge's photos, so starting over or retaking one leaves the badge's proof alone.
+    private func keepPhotos(_ badge: HuntBadge) -> Bool {
+        badge.items.filter(\.isPhoto).allSatisfy { item in
+            let photo = photos.appendingPathComponent(badge.location).appendingPathComponent("\(item.id).jpg")
+            guard FileManager.default.fileExists(atPath: photo.path) else { return true }
+            guard let data = try? Data(contentsOf: photo) else { return false }
+            return write(data, to: badgePath(badge, item.id))
+        }
+    }
+
+    private func badgePath(_ badge: HuntBadge, _ itemId: String) -> URL {
+        photos.appendingPathComponent("badge.\(badge.id)").appendingPathComponent("\(itemId).jpg")
     }
 
     func deleteAll() {
@@ -54,7 +76,7 @@ final class HuntStore {
     }
 
     private func folder(_ hunt: Hunt) -> URL {
-        root.appendingPathComponent("photos").appendingPathComponent(hunt.progressKey)
+        photos.appendingPathComponent(hunt.progressKey)
     }
 
     private func path(_ hunt: Hunt, _ itemId: String) -> URL {
