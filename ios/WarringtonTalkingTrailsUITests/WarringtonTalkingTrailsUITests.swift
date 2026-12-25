@@ -120,6 +120,40 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         attach(app, name: "hunt-5-badge-photos")
     }
 
+    // XCUIApplication.open restarts the app, so a dot tapped while it is running goes
+    // through the system with the debug link, as ios/simulate_hunt.sh does.
+    // Messages last four seconds, so watch for the text and the system's prompt together.
+    private func tapDot(_ code: String, in app: XCUIApplication, expect text: String) {
+        XCUIDevice.shared.system.open(URL(string: "warringtontalkingtrails://hunt?c=\(code)")!)
+        let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        let deadline = Date(timeIntervalSinceNow: 15)
+        while Date() < deadline {
+            if app.staticTexts[text].exists { return }
+            if open.exists { open.tap() }
+        }
+        XCTFail("Never showed: \(text)")
+    }
+
+    // A dot's link opens its hunt with the app closed, then again with the app open on
+    // another tab, and waits for a name before crediting the item.
+    func testDotLinks() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-hunt-test-data", "-welcome_seen", "YES"]
+        app.open(URL(string: "https://trails.warringtoneac.org/hunt/t/?c=AB2CD")!)
+
+        let name = app.alerts["What should we call you?"]
+        XCTAssertTrue(name.waitForExistence(timeout: 20), "A dot should open its hunt after the splash screen")
+        name.textFields.firstMatch.typeText("Sam")
+        name.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 5), "The tap should count once named")
+
+        app.tabBars.buttons["Settings"].tap()
+        tapDot("ab2cd", in: app, expect: "Already found")
+        XCTAssertTrue(app.staticTexts["1 of 2 found"].exists)
+
+        tapDot("ZZZZZ", in: app, expect: "This dot isn't part of a current hunt.")
+    }
+
     // Exercises the remaining top-level navigation and the long landmark detail
     // sheet, including scrolling to text below the initially visible area.
     func testAllTabsAndScrollableLandmarkDetails() throws {
