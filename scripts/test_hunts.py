@@ -100,6 +100,12 @@ class HuntsTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertNotIn('lookFor', document['hunts'][0]['items'][0])
 
+    def test_contract_allows_new_look_for_kinds(self):
+        # The published schema is frozen and both apps ignore kinds they don't know.
+        document = self.build()[0]
+        document['hunts'][0]['items'][0]['lookFor'] = 'acorn'
+        self.assertEqual(contract_errors(document), [])
+
     def test_invalid_look_for(self):
         self.rows['Hunt Items'][0]['lookFor'] = 'dragon'
         self.assertIssue('Invalid lookFor: dragon', 'Hunt Items row 2')

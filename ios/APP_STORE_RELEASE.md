@@ -87,7 +87,9 @@ URLs:
 > and tours can be opened from the Trail Tours tab. Location is used to show the
 > user's position and Bluetooth/iBeacon proximity is used to select a nearby
 > landmark. Location and beacon observations are processed on-device and are
-> not sent to the developer. The app has no login or purchases.
+> not sent to the developer. The app has no login or purchases. In the scavenger
+> hunt, the camera and photo picker are used only for photos the visitor keeps on
+> their own phone. NFC dots can be tried without hardware: tap Enter code.
 
 ## Submission checklist
 

@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Screens reached from Trail Tours, so a tapped dot can open one directly.
+/// Screens reached from Trail Tours or a tapped dot.
 enum HuntRoute: Hashable {
     case list
     case hunt(String)
@@ -13,13 +13,17 @@ enum HuntRoute: Hashable {
 }
 
 extension View {
-    func huntDestinations() -> some View {
+    /// `close` adds a Close button, for hunts opened over another screen.
+    func huntDestinations(close: (() -> Void)? = nil) -> some View {
         navigationDestination(for: HuntRoute.self) { route in
-            switch route {
-            case .list: HuntListView()
-            case .hunt(let id): HuntView(huntId: id)
-            case .badge(let id): HuntBadgeDetailView(badgeId: id)
+            Group {
+                switch route {
+                case .list: HuntListView()
+                case .hunt(let id): HuntView(huntId: id)
+                case .badge(let id): HuntBadgeDetailView(badgeId: id)
+                }
             }
+            .closeButton(close)
         }
     }
 
@@ -47,6 +51,31 @@ private struct HuntMessage: ViewModifier {
                         if !Task.isCancelled { hunts.message = nil }
                     }
             }
+        }
+    }
+}
+
+private extension View {
+    func closeButton(_ close: (() -> Void)?) -> some View {
+        toolbar {
+            if let close { ToolbarItem(placement: .confirmationAction) { Button("Close", action: close) } }
+        }
+    }
+}
+
+/// A tapped dot's hunt, shown over whatever was open so a tour in progress is not lost.
+struct TappedDotView: View {
+    let close: () -> Void
+    @State private var path: [HuntRoute]
+
+    init(huntId: String?, close: @escaping () -> Void) {
+        self.close = close
+        _path = State(initialValue: huntId.map { [.hunt($0)] } ?? [])
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            HuntListView().closeButton(close).huntDestinations(close: close)
         }
     }
 }

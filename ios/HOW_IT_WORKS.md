@@ -117,7 +117,8 @@ trail broadcast both iBeacon for iOS and AltBeacon for Android):
 ## Scavenger hunts
 
 `HuntService`, `HuntProgress` and `HuntStore` hold the rules; `HuntListView` and `HuntView` are the screens.
-Hunts load from the network, then the last saved copy, then the copy in the app. A tapped
+Hunts load from the network, then the last saved copy, then the copy in the app,
+and refresh whenever the app comes to the front. A tapped
 dot's link waits until the welcome screen is done, then credits its item. Progress is kept
 per park in a folder that is never backed up, and a badge keeps its own copy of its photos.
 `PhotoCheck` runs on the phone and can only ask about a photo, never refuse one.

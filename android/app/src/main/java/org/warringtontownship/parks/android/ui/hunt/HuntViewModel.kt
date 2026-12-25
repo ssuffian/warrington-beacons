@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.warringtontownship.parks.android.hunt.Hunt
 import org.warringtontownship.parks.android.hunt.HuntBadge
 import org.warringtontownship.parks.android.hunt.HuntItem
@@ -34,6 +35,7 @@ fun RedeemResult.message(): String? = when (this) {
     is RedeemResult.NeedsName -> null
     RedeemResult.Unknown -> "This dot isn't part of a current hunt."
     RedeemResult.NotSaved -> NOT_SAVED
+    RedeemResult.Offline -> "Connect to the internet, then try this dot again."
 }
 
 @HiltViewModel
@@ -80,7 +82,7 @@ class HuntViewModel @Inject constructor(
             val jpeg = withContext(Dispatchers.Default) {
                 ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
             }
-            val labels = if (PhotoCheck.canCheck(item.lookFor)) PhotoCheck.labels(bitmap) else null
+            val labels = if (PhotoCheck.canCheck(item.lookFor)) withTimeoutOrNull(CHECK_MILLIS) { PhotoCheck.labels(bitmap) } else null
             if (PhotoCheck.isUnsure(item.lookFor, labels)) {
                 _unsurePhoto.value = UnsurePhoto(huntId, item, jpeg)
             } else {
@@ -114,7 +116,11 @@ class HuntViewModel @Inject constructor(
         if (!session.startOver(hunt)) show(NOT_SAVED)
     }
 
-    fun deleteEverything() = session.store.deleteAll()
+    fun deleteEverything() {
+        session.store.deleteAll()
+        // Left behind if Android closed the app before the photo was copied.
+        cameraFile(context).delete()
+    }
 
     /** Re-encoding also drops the photo's location and other embedded details. */
     private fun shrink(photo: Uri): Bitmap? = try {
@@ -137,6 +143,8 @@ class HuntViewModel @Inject constructor(
 
     private companion object {
         const val MAX_SIDE = 1600
+        /** The photo is accepted if recognition takes longer. */
+        const val CHECK_MILLIS = 5_000L
     }
 }
 

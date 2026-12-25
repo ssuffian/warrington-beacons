@@ -340,6 +340,58 @@ final class HuntServiceTests: XCTestCase {
         XCTAssertEqual(fetches, 2)
     }
 
+    func testAFindIsNeverRecordedAsAPreviewFromAnOldCopy() async {
+        // The copy in the app, or one saved before launch day, still says Draft.
+        serve([hunt(status: "Draft")])
+        _ = await service().load()
+        fails = true
+        let service = service()
+        XCTAssertTrue(service.setName("Sam"))
+        var result = await service.redeem("AB2CD")
+        XCTAssertEqual(result, .offline)
+        XCTAssertEqual(service.store.progress.foundCount(hunt(status: "Draft")), 0)
+        serve([hunt()])
+        fails = false
+        result = await service.redeem("AB2CD")
+        XCTAssertEqual(result, .found(hunt(), hunt().items[9]))
+    }
+
+    func testADraftIsCheckedAgainInCaseItWentLive() async {
+        serve([hunt(status: "Draft")])
+        let service = service()
+        XCTAssertTrue(service.setName("Sam"))
+        _ = await service.load()
+        serve([hunt()])
+        let result = await service.redeem("AB2CD")
+        XCTAssertEqual(result, .found(hunt(), hunt().items[9]))
+    }
+
+    func testOfflineKnownDotsCountAndUnknownOnesAskForAConnection() async {
+        _ = await service().load()
+        fails = true
+        let service = service()
+        XCTAssertTrue(service.setName("Sam"))
+        var result = await service.redeem("AB2CD")
+        XCTAssertEqual(result, .found(hunt(), hunt().items[9]))
+        result = await service.redeem("ZZZZZ")
+        XCTAssertEqual(result, .offline)
+        result = await service.redeem("hello")
+        XCTAssertEqual(result, .unknown)
+    }
+
+    func testRefreshingNeverReplacesDownloadedHuntsWithAnOlderCopy() async {
+        let service = service()
+        _ = await service.load()
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("hunts.json"))
+        fails = true
+        await service.refresh()
+        XCTAssertEqual(service.data?.hunts.first?.location, "park")
+        fails = false
+        serve([hunt("new")])
+        await service.refresh()
+        XCTAssertEqual(service.data?.hunts.first?.location, "new")
+    }
+
     func testDraftsAreNeverListedButOpenByCode() async {
         let service = service()
         XCTAssertTrue(service.setName("Sam"))

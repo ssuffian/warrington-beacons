@@ -15,7 +15,8 @@ struct MainView: View {
     
     @Environment(UserData.self) var userData
     @Environment(HuntService.self) private var hunts
-    @State private var huntPath: [HuntRoute] = []
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var tappedDot: TappedDot?
     @State private var selection = 0
     @State private var aboutDismissed = false
     @State private var showSplash = true
@@ -78,7 +79,7 @@ struct MainView: View {
                             self.userData.mainMapSelectedLandmark = nil
                         }
     
-                        TrailListView(huntPath: $huntPath).environment(self.userData)
+                        TrailListView().environment(self.userData)
                             .tabItem {
                                 VStack {
                                     Image(systemName: "mappin.and.ellipse")
@@ -131,6 +132,7 @@ struct MainView: View {
                         }
                         UpdateCheck.check { self.newerApiVersion = $0 }
                     }
+                    .accessibilityHidden(tappedDot != nil)
                     .task(id: hunts.pendingLink) { await self.openTappedDot() }
                     .alert("Update available", isPresented: Binding(
                         get: { self.newerApiVersion != nil && !self.showSplash && !self.showWelcome },
@@ -145,7 +147,11 @@ struct MainView: View {
                         Text("A newer version of Warrington Talking Trails is available. Update to get the latest trails and places.")
                     }
 
-                    if loadFailed {
+                    if let dot = tappedDot {
+                        TappedDotView(huntId: dot.huntId) { self.tappedDot = nil }.id(dot.id)
+                    }
+
+                    if loadFailed && tappedDot == nil {
                         ContentUnavailableView {
                             Label("Trail Information Unavailable", systemImage: "wifi.exclamationmark")
                         } description: {
@@ -175,7 +181,10 @@ struct MainView: View {
                           }
                         }.edgesIgnoringSafeArea(.all)
                 }
-            }.alert(isPresented: $beaconScanner.locationPermissionDenied) {
+            }
+            // A hunt may have gone live since the app was last open.
+            .task(id: scenePhase) { if scenePhase == .active { await hunts.refresh() } }
+            .alert(isPresented: $beaconScanner.locationPermissionDenied) {
                 Alert(title: Text("Location permission denied"),
                 message: Text("This app uses location to show your position on the map and detect beacons along the trails. For the best experience, enable location in Settings."),
                 primaryButton: .default(Text("Go To Settings")){
@@ -191,8 +200,13 @@ struct MainView: View {
     private func openTappedDot() async {
         guard let result = await hunts.redeemPending() else { return }
         hunts.message = result.message
-        selection = 1
-        huntPath = [.list] + (result.hunt.map { [.hunt($0.id)] } ?? [])
+        showPointOfInterestDetails = false
+        tappedDot = TappedDot(huntId: result.hunt?.id)
+    }
+
+    private struct TappedDot {
+        let id = UUID()
+        let huntId: String?
     }
 
     /// Asks once per newer version, whether the visitor updates or not.

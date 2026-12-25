@@ -127,7 +127,7 @@ everyone else can watch the path instead of the screen.
 
 PRIVACY
 
-No accounts, no ads, no analytics, no tracking. Your location is used on your
+No accounts, no ads, no tracking. Your location is used on your
 device to place you on the map and to detect nearby beacons; it is never
 transmitted or shared.
 

@@ -12,14 +12,12 @@ struct TrailListView: View {
     
     @Environment(UserData.self) var userData
     @Environment(HuntService.self) private var hunts
-    /// Hunt screens on top of the list, set when a dot is tapped.
-    @Binding var huntPath: [HuntRoute]
     @State var trailDetailsView = false
     
     var body: some View {
         @Bindable var userData = userData   // enables $userData bindings from @Environment
         _ = userData.initialized            // re-render when trail data finishes loading (@Observable)
-        return NavigationStack(path: $huntPath) {
+        return NavigationStack {
                 VStack(spacing: 0) {
                     Text("Choose a trail for step-by-step directions and information about points of interest along the way.")
                         .font(.body)
@@ -70,6 +68,6 @@ struct TrailListView: View {
 
 struct LandmarksList_Previews: PreviewProvider {
     static var previews: some View {
-        TrailListView(huntPath: .constant([])).environment(UserData.shared).environment(HuntService.shared)
+        TrailListView().environment(UserData.shared).environment(HuntService.shared)
     }
 }

@@ -204,3 +204,7 @@ These replace the matching parts above.
 - Opening an earned badge shows its photos and dates so someone can verify it. The badge keeps
   its own copies, which "Start over" does not remove.
 - An optional `lookFor` column lets the phone question an unlikely photo. It never refuses one.
+- A tapped dot opens its hunt over the current screen, so a tour in progress is not lost.
+- Both apps check for new hunts whenever they come to the front. A Draft hunt is only opened
+  after checking online that it has not gone live; offline, the visitor is asked to try the
+  dot again with a connection.

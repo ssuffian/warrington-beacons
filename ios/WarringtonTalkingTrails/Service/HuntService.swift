@@ -14,11 +14,13 @@ enum HuntRedeemResult: Equatable {
     case needsName(Hunt, HuntItem)
     case unknown
     case notSaved
+    /// Only an older copy of the hunts was available, and it cannot tell whether this dot counts.
+    case offline
 
     var hunt: Hunt? {
         switch self {
         case .found(let hunt, _), .alreadyFound(let hunt, _), .needsName(let hunt, _): return hunt
-        case .unknown, .notSaved: return nil
+        case .unknown, .notSaved, .offline: return nil
         }
     }
 
@@ -29,6 +31,7 @@ enum HuntRedeemResult: Equatable {
         case .needsName: return nil
         case .unknown: return "This dot isn't part of a current hunt."
         case .notSaved: return "We couldn't save that. Please try again."
+        case .offline: return "Connect to the internet, then try this dot again."
         }
     }
 }
@@ -50,6 +53,9 @@ final class HuntService {
     @ObservationIgnored private let bundledCopy: () throws -> Data
     @ObservationIgnored private let fetch: () async throws -> Data
     @ObservationIgnored private var loading: Task<HuntData, Never>?
+    /// Whether the last load reached the network.
+    @ObservationIgnored private var online = false
+    @ObservationIgnored private var loads = 0
     @ObservationIgnored private var awaitingName: (Hunt, HuntItem)?
 
     init(store: HuntStore, savedCopy: URL, bundledCopy: @escaping () throws -> Data,
@@ -71,14 +77,22 @@ final class HuntService {
         return await reload()
     }
 
+    /// Looks for newer hunts, for example one that went live since the app was last open.
+    func refresh() async { _ = await reload() }
+
     private func reload() async -> HuntData {
         if let loading { return await loading.value }
-        let task = Task { await self.fromNetwork() ?? self.fromSavedCopy() ?? self.fromBundle() }
+        let task = Task {
+            let downloaded = await fromNetwork()
+            let hunts = downloaded ?? data ?? fromSavedCopy() ?? fromBundle()
+            data = hunts
+            online = downloaded != nil
+            loads += 1
+            loading = nil
+            return hunts
+        }
         loading = task
-        let loaded = await task.value
-        loading = nil
-        data = loaded
-        return loaded
+        return await task.value
     }
 
     private func decode(_ data: Data) -> HuntData? { try? JSONDecoder().decode(HuntData.self, from: data) }
@@ -111,9 +125,12 @@ final class HuntService {
 
     func redeem(_ input: String) async -> HuntRedeemResult {
         guard let code = HuntLink.parseCode(input) else { return .unknown }
+        let loadsBefore = loads
         var match = await load().find(code: code)
-        // The app may have been open since before this dot was added, so look once more.
-        if match == nil { match = await reload().find(code: code) }
+        // This copy may be from before the dot was added or its hunt went live, so look once more.
+        if match?.0.isPreview != false, loads == loadsBefore { match = await reload().find(code: code) }
+        // Crediting a preview from an old copy would lose a visitor's find once the hunt is live.
+        if match?.0.isPreview != false, !online { return .offline }
         guard let (hunt, item) = match else { return .unknown }
         if store.progress.name.isEmpty {
             awaitingName = (hunt, item)
@@ -211,8 +228,8 @@ extension HuntService {
             HuntItem(id: "dot", title: "Test dot", instructions: "Find the dot.", type: "nfc", codes: ["AB2CD"])
         ])
         return HuntService(store: HuntStore(root: folder), savedCopy: folder.appendingPathComponent("hunts.json"),
-                           bundledCopy: { try JSONEncoder().encode(HuntData(hunts: [hunt])) },
-                           fetch: { throw URLError(.notConnectedToInternet) })
+                           bundledCopy: { throw URLError(.fileDoesNotExist) },
+                           fetch: { try JSONEncoder().encode(HuntData(hunts: [hunt])) })
     }
 }
 #endif

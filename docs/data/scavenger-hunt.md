@@ -44,6 +44,10 @@ Locations tab.
 To launch a badge: install its dots, tap each one while the badge is Draft, then change its
 status to `Active`. Preview progress is not carried over.
 
+A dot in a Draft badge needs an internet connection, since the phone must check whether the
+badge has gone live. Active badges work offline once the app has loaded them. Phones look
+for changes each time the app is opened.
+
 ## Dots
 
 Use NTAG213 or larger stickers; on metal, use on-metal ones.

@@ -16,16 +16,22 @@ sealed interface RedeemResult {
     data class NeedsName(val hunt: Hunt, val item: HuntItem) : RedeemResult
     data object Unknown : RedeemResult
     data object NotSaved : RedeemResult
+
+    /** Only an older copy of the hunts was available, and it cannot tell whether this dot counts. */
+    data object Offline : RedeemResult
 }
 
 /** The hunts and one visitor's progress through them, shared by every hunt screen and dot link. */
 class HuntSession(
     val store: HuntStore,
-    private val load: suspend () -> HuntData,
+    private val load: suspend () -> LoadedHunts,
 ) {
     private val _data = MutableStateFlow<HuntData?>(null)
     val data: StateFlow<HuntData?> = _data.asStateFlow()
     private val loading = Mutex()
+    /** Whether the last load reached the network. */
+    @Volatile private var online = false
+    @Volatile private var loads = 0
 
     private val _pendingLink = MutableStateFlow<String?>(null)
     /** A tapped dot's link, held while the welcome screen shows or hunts load. */
@@ -35,9 +41,22 @@ class HuntSession(
     val message: StateFlow<String?> = _message.asStateFlow()
     private var awaitingName: Pair<Hunt, HuntItem>? = null
 
-    suspend fun load(): HuntData = loading.withLock { _data.value ?: reload() }
+    suspend fun load(): HuntData = _data.value ?: loading.withLock { _data.value ?: reload() }
 
-    private suspend fun reload(): HuntData = load.invoke().also { _data.value = it }
+    /** Call only while holding [loading]. */
+    private suspend fun reload(): HuntData {
+        val loaded = load.invoke()
+        val hunts = _data.value.takeUnless { loaded.online } ?: loaded.data
+        _data.value = hunts
+        online = loaded.online
+        loads++
+        return hunts
+    }
+
+    /** Looks for newer hunts, for example one that went live since the app was last open. */
+    suspend fun refresh() {
+        loading.withLock { reload() }
+    }
 
     fun show(message: String) {
         _message.value = message
@@ -63,8 +82,16 @@ class HuntSession(
 
     suspend fun redeem(input: String): RedeemResult {
         val code = HuntLink.parseCode(input) ?: return RedeemResult.Unknown
-        // The app may have been open since before this dot was added, so look once more.
-        val match = load().find(code) ?: loading.withLock { reload() }.find(code) ?: return RedeemResult.Unknown
+        val loadsBefore = loads
+        var match = load().find(code)
+        // This copy may be from before the dot was added or its hunt went live, so look once more.
+        if ((match == null || match.first.isPreview) && loads == loadsBefore) {
+            loading.withLock { if (loads == loadsBefore) reload() }
+            match = load().find(code)
+        }
+        // Crediting a preview from an old copy would lose a visitor's find once the hunt is live.
+        if ((match == null || match.first.isPreview) && !online) return RedeemResult.Offline
+        if (match == null) return RedeemResult.Unknown
         val (hunt, item) = match
         if (store.progress.value.name.isEmpty()) {
             awaitingName = match

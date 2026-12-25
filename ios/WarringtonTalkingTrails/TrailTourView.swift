@@ -11,6 +11,7 @@ import SwiftUI
 struct TrailTourView: View {
     
     @Environment(UserData.self) var userData
+    @Environment(HuntService.self) private var hunts
     @State var showPointOfInterestDetails = false
     @State var showPointOfInterestSummary = true
     let notificationService = NotificationService.shared
@@ -50,6 +51,8 @@ struct TrailTourView: View {
                 )
             }
         }
+        // A tapped dot's hunt opens over the tour, but would be hidden by this sheet.
+        .onChange(of: hunts.pendingLink) { _, link in if link != nil { self.showPointOfInterestDetails = false } }
         .sheet(isPresented: self.$showPointOfInterestDetails) {
             if let selectedLandmark = self.userData.trailTourSelectedLandmark {
                 PointOfInterestDetailsView(landmark: selectedLandmark, close: self.close)

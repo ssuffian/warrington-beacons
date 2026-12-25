@@ -147,11 +147,40 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         name.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 5), "The tap should count once named")
 
+        app.buttons["Close"].tap()
         app.tabBars.buttons["Settings"].tap()
         tapDot("ab2cd", in: app, expect: "Already found")
         XCTAssertTrue(app.staticTexts["1 of 2 found"].exists)
 
         tapDot("ZZZZZ", in: app, expect: "This dot isn't part of a current hunt.")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Close should return to the open tab")
+    }
+
+    // A dot tapped during a tour opens over it, so Close returns to the tour.
+    func testDotDuringATour() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-hunt-test-data", "-welcome_seen", "YES"]
+        app.launch()
+        let tours = app.tabBars.buttons["Trail Tours"]
+        // The tabs exist behind the splash screen before they can be tapped.
+        expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: tours)
+        waitForExpectations(timeout: 20)
+        tours.tap()
+        let trail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Green Trail,'")).firstMatch
+        XCTAssertTrue(trail.waitForExistence(timeout: 15))
+        trail.tap()
+        XCTAssertTrue(app.buttons["Start Tour"].waitForExistence(timeout: 5))
+        app.buttons["Start Tour"].tap()
+        XCTAssertTrue(app.navigationBars["Green Trail Tour"].waitForExistence(timeout: 5))
+
+        tapDot("AB2CD", in: app, expect: "What should we call you?")
+        let name = app.alerts["What should we call you?"]
+        name.textFields.firstMatch.typeText("Sam")
+        name.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars["Green Trail Tour"].waitForExistence(timeout: 5), "Close should return to the tour")
     }
 
     // Exercises the remaining top-level navigation and the long landmark detail

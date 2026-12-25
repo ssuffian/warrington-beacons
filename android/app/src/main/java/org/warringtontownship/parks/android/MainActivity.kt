@@ -40,6 +40,8 @@ import org.warringtontownship.parks.android.ui.theme.WarringtonParksTheme
 import org.warringtontownship.parks.android.ui.update.UpdatePrompt
 import org.warringtontownship.parks.android.ui.welcome.WelcomeScreen
 import dagger.hilt.android.AndroidEntryPoint
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -89,13 +91,7 @@ class MainActivity : ComponentActivity() {
                                     NavigationBarItem(
                                         selected = selected,
                                         onClick = {
-                                            navController.navigate(item.graphRoute) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
-                                                }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
+                                            navController.openTab(item.graphRoute)
                                         },
                                         icon = { Icon(item.icon, contentDescription = null) },
                                         label = { Text(item.label) },
@@ -116,12 +112,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch { huntSession.refresh() }
+    }
+
     /** A dot tapped while the app is open. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         huntSession.offer(intent.dataString)
     }
+}
+
+/** Shows a tab where the visitor left it. */
+private fun NavHostController.openTab(graphRoute: String) = navigate(graphRoute) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
 }
 
 /** Credits a tapped dot and shows its hunt. Composed only once the welcome screen is done. */
@@ -131,11 +139,9 @@ private fun OpenHuntDots(session: HuntSession, navController: NavHostController)
     LaunchedEffect(link) {
         val result = session.redeemPending() ?: return@LaunchedEffect
         result.message()?.let(session::show)
-        navController.navigate(NavRoutes.TRAIL_TOURS_GRAPH) {
-            popUpTo(navController.graph.findStartDestination().id)
-            launchSingleTop = true
-        }
-        navController.navigate(NavRoutes.HUNTS)
+        // Opens on top of a tour in progress, so Back returns to it.
+        navController.openTab(NavRoutes.TRAIL_TOURS_GRAPH)
+        navController.navigate(NavRoutes.HUNTS) { popUpTo(NavRoutes.HUNTS) { inclusive = true } }
         result.huntId()?.let { navController.navigate(NavRoutes.hunt(it)) }
     }
 }

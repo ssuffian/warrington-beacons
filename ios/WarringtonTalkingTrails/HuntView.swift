@@ -18,6 +18,7 @@ struct HuntView: View {
     @State private var enteringCode = false
     @State private var startingOver = false
     @State private var cameraItem: HuntItem?
+    @State private var cameraPhoto: (item: HuntItem, image: UIImage)?
     @State private var cameraDenied = false
     @State private var pickerItem: HuntItem?
     @State private var showPicker = false
@@ -98,10 +99,15 @@ struct HuntView: View {
         } message: {
             Text("Turn on the camera in Settings, or choose a photo instead.")
         }
-        .fullScreenCover(item: $cameraItem) { item in
+        // Waits for the camera to close, since iOS can drop an alert shown before then.
+        .fullScreenCover(item: $cameraItem, onDismiss: {
+            guard let photo = cameraPhoto else { return }
+            cameraPhoto = nil
+            Task { await check(photo.image, for: photo.item) }
+        }) { item in
             CameraPicker { image in
+                if let image { cameraPhoto = (item, image) }
                 cameraItem = nil
-                if let image { Task { await check(image, for: item) } }
             }
             .ignoresSafeArea()
         }

@@ -26,9 +26,10 @@ class HuntRepositoryTest {
 
     @Test
     fun `uses the network, then the last good copy, then the bundled copy`() {
-        assertEquals("Bundled", load { throw IOException("offline") }.hunts[0].name)
-        assertEquals("Park", load { HUNTS_JSON }.hunts[0].name)
-        assertEquals("Park", load { throw IOException("offline") }.hunts[0].name)
+        assertEquals("Bundled", load { throw IOException("offline") }.data.hunts[0].name)
+        assertEquals("Park", load { HUNTS_JSON }.data.hunts[0].name)
+        assertEquals("Park", load { throw IOException("offline") }.data.hunts[0].name)
+        assertEquals(listOf(true, false), listOf(load { HUNTS_JSON }, load { throw IOException("offline") }).map { it.online })
     }
 
     @Test
@@ -36,14 +37,14 @@ class HuntRepositoryTest {
         load { HUNTS_JSON }
         listOf("<html>Sign in to Wi-Fi</html>", "{}", "null", """{"hunts":[{"location":"x"}]}""",
             """{"hunts":[null]}""").forEach { body ->
-            assertEquals(body, "Park", load { body }.hunts[0].name)
+            assertEquals(body, "Park", load { body }.data.hunts[0].name)
         }
     }
 
     @Test
     fun `a damaged saved copy falls back to the bundled copy`() {
         saved.writeText("{oops")
-        assertEquals("Bundled", load { throw IOException("offline") }.hunts[0].name)
+        assertEquals("Bundled", load { throw IOException("offline") }.data.hunts[0].name)
     }
 
     @Test

@@ -34,7 +34,7 @@
         "instructions": {"$ref": "#/$defs/text"},
         "type": {"enum": ["photo", "nfc"]},
         "codes": {"type": "array", "items": {"type": "string", "pattern": "^[2-9A-HJKMNP-Z]{5}$"}},
-        "lookFor": {"enum": ["spiderweb", "flower", "leaves", "nature"]}
+        "lookFor": {"type": "string", "pattern": "^[a-z]+$"}
       }
     }
   }

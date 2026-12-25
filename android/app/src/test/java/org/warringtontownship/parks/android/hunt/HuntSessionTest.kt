@@ -18,6 +18,7 @@ class HuntSessionTest {
     private lateinit var session: HuntSession
     private var served = HuntData(listOf(hunt(), hunt("draft", status = "Draft", code = "DRAFT")))
     private var loads = 0
+    private var online = true
     private val link = "https://trails.warringtoneac.org/hunt/t/?c=AB2CD"
 
     @Before
@@ -26,7 +27,7 @@ class HuntSessionTest {
         session = newSession()
     }
 
-    private fun newSession() = HuntSession(store, load = { loads++; served })
+    private fun newSession() = HuntSession(store, load = { loads++; LoadedHunts(served, online) })
 
     @Test
     fun `a dot tapped before data loads is credited`() = runBlocking {
@@ -75,6 +76,49 @@ class HuntSessionTest {
         served = HuntData(listOf(hunt(code = "NEWXX")))
         assertTrue(session.redeem("NEWXX") is RedeemResult.Found)
         assertEquals(2, loads)
+    }
+
+    @Test
+    fun `a find is never recorded as a preview from an old copy`() = runBlocking {
+        // The copy in the app, or one saved before launch day, still says Draft.
+        session.setName("Sam")
+        served = HuntData(listOf(hunt(status = "Draft")))
+        online = false
+        assertEquals(RedeemResult.Offline, session.redeem("AB2CD"))
+        assertEquals(0, store.progress.value.foundCount(hunt(status = "Draft")))
+        served = HuntData(listOf(hunt()))
+        online = true
+        assertEquals(RedeemResult.Found(hunt(), hunt().items.last()), session.redeem("AB2CD"))
+    }
+
+    @Test
+    fun `a draft is checked again in case it went live`() = runBlocking {
+        session.setName("Sam")
+        served = HuntData(listOf(hunt(status = "Draft")))
+        session.load()
+        served = HuntData(listOf(hunt()))
+        assertEquals(RedeemResult.Found(hunt(), hunt().items.last()), session.redeem("AB2CD"))
+    }
+
+    @Test
+    fun `offline, known dots count and unknown ones ask for a connection`() = runBlocking {
+        session.setName("Sam")
+        online = false
+        assertTrue(session.redeem("AB2CD") is RedeemResult.Found)
+        assertEquals(RedeemResult.Offline, session.redeem("ZZZZZ"))
+        assertEquals(RedeemResult.Unknown, session.redeem("hello"))
+    }
+
+    @Test
+    fun `refreshing never replaces downloaded hunts with an older copy`() = runBlocking {
+        session.load()
+        served = HuntData(emptyList())
+        online = false
+        session.refresh()
+        assertEquals(2, session.data.value?.hunts?.size)
+        online = true
+        session.refresh()
+        assertEquals(0, session.data.value?.hunts?.size)
     }
 
     @Test

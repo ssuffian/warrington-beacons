@@ -183,5 +183,5 @@ fun RedeemResult.huntId(): String? = when (this) {
     is RedeemResult.Found -> hunt.id
     is RedeemResult.AlreadyFound -> hunt.id
     is RedeemResult.NeedsName -> hunt.id
-    RedeemResult.Unknown, RedeemResult.NotSaved -> null
+    RedeemResult.Unknown, RedeemResult.NotSaved, RedeemResult.Offline -> null
 }
