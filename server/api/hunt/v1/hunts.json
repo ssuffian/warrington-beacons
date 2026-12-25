@@ -1,0 +1,340 @@
+{
+  "hunts": [
+    {
+      "items": [
+        {
+          "codes": [],
+          "id": "spider-web",
+          "instructions": "Find a spider web and take its picture. No spiders necessary.",
+          "title": "Spider web",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "spring-flower",
+          "instructions": "Find a spring flower in bloom. Take a picture.",
+          "title": "Spring flower in bloom",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "invasive-plant",
+          "instructions": "Find an invasive plant. Take a picture.",
+          "title": "Invasive plant",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "three-leaves",
+          "instructions": "Find three different types of leaves. Take a picture of them together.",
+          "title": "Three types of leaves",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "litter",
+          "instructions": "Find 2 pieces of litter. Take a picture of you disposing of them properly.",
+          "title": "2 pieces of litter",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "natural-objects",
+          "instructions": "Find two interesting shaped natural objects, such as rocks, pinecones, or acorns. Take a picture.",
+          "title": "Two interesting natural objects",
+          "type": "photo"
+        },
+        {
+          "codes": [
+            "XZPNH"
+          ],
+          "id": "bluebird-house",
+          "instructions": "Find and tag the NFC dot at a Blue Bird House",
+          "title": "Blue Bird House",
+          "type": "nfc"
+        },
+        {
+          "codes": [
+            "P2ZKU"
+          ],
+          "id": "lp-purple-martin",
+          "instructions": "Find and tag the NFC dot at the Purple Martin Gourd House",
+          "title": "Purple Martin Gourd House",
+          "type": "nfc"
+        },
+        {
+          "codes": [
+            "6H5JU"
+          ],
+          "id": "lp-wetland-sign",
+          "instructions": "Find and tag the NFC dot at the Wetland sign",
+          "title": "Wetland sign",
+          "type": "nfc"
+        },
+        {
+          "codes": [
+            "G8WV6"
+          ],
+          "id": "lp-pollinator-garden",
+          "instructions": "Find and tag the NFC dot at a Pollinator Garden",
+          "title": "Pollinator Garden",
+          "type": "nfc"
+        }
+      ],
+      "location": "lions-pride-park",
+      "name": "Lions Pride Park",
+      "status": "Draft"
+    },
+    {
+      "items": [
+        {
+          "codes": [],
+          "id": "spider-web",
+          "instructions": "Find a spider web and take its picture. No spiders necessary.",
+          "title": "Spider web",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "spring-flower",
+          "instructions": "Find a spring flower in bloom. Take a picture.",
+          "title": "Spring flower in bloom",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "invasive-plant",
+          "instructions": "Find an invasive plant. Take a picture.",
+          "title": "Invasive plant",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "three-leaves",
+          "instructions": "Find three different types of leaves. Take a picture of them together.",
+          "title": "Three types of leaves",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "litter",
+          "instructions": "Find 2 pieces of litter. Take a picture of you disposing of them properly.",
+          "title": "2 pieces of litter",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "natural-objects",
+          "instructions": "Find two interesting shaped natural objects, such as rocks, pinecones, or acorns. Take a picture.",
+          "title": "Two interesting natural objects",
+          "type": "photo"
+        },
+        {
+          "codes": [
+            "UVRQE"
+          ],
+          "id": "bluebird-house",
+          "instructions": "Find and tag the NFC dot at a Blue Bird House",
+          "title": "Blue Bird House",
+          "type": "nfc"
+        },
+        {
+          "codes": [
+            "T3KNY"
+          ],
+          "id": "ln-bird-blind",
+          "instructions": "Find and tag the NFC dot at the Bird Blind",
+          "title": "Bird Blind",
+          "type": "nfc"
+        },
+        {
+          "codes": [
+            "Z6MWW"
+          ],
+          "id": "ln-chimney-swift",
+          "instructions": "Find and tag the NFC dot at the Chimney Swift Tower",
+          "title": "Chimney Swift Tower",
+          "type": "nfc"
+        },
+        {
+          "codes": [
+            "8FKAG"
+          ],
+          "id": "ln-pollinator-garden",
+          "instructions": "Find and tag the NFC dot at a Pollinator Garden",
+          "title": "Pollinator Garden",
+          "type": "nfc"
+        }
+      ],
+      "location": "lower-nike-park",
+      "name": "Lower Nike Park",
+      "status": "Draft"
+    },
+    {
+      "items": [
+        {
+          "codes": [],
+          "id": "spider-web",
+          "instructions": "Find a spider web and take its picture. No spiders necessary.",
+          "title": "Spider web",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "spring-flower",
+          "instructions": "Find a spring flower in bloom. Take a picture.",
+          "title": "Spring flower in bloom",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "invasive-plant",
+          "instructions": "Find an invasive plant. Take a picture.",
+          "title": "Invasive plant",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "three-leaves",
+          "instructions": "Find three different types of leaves. Take a picture of them together.",
+          "title": "Three types of leaves",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "litter",
+          "instructions": "Find 2 pieces of litter. Take a picture of you disposing of them properly.",
+          "title": "2 pieces of litter",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "natural-objects",
+          "instructions": "Find two interesting shaped natural objects, such as rocks, pinecones, or acorns. Take a picture.",
+          "title": "Two interesting natural objects",
+          "type": "photo"
+        },
+        {
+          "codes": [
+            "XGKJG"
+          ],
+          "id": "bluebird-house",
+          "instructions": "Find and tag the NFC dot at a Blue Bird House",
+          "title": "Blue Bird House",
+          "type": "nfc"
+        },
+        {
+          "codes": [],
+          "id": "mc-stream-bank",
+          "instructions": "Find an eroding or healthy stream bank. Take a picture.",
+          "title": "Stream bank",
+          "type": "photo"
+        },
+        {
+          "codes": [
+            "Q8THH"
+          ],
+          "id": "mc-bird-blind",
+          "instructions": "Find and tag the NFC dot at the Bird Blind",
+          "title": "Bird Blind",
+          "type": "nfc"
+        },
+        {
+          "codes": [
+            "TGR8H"
+          ],
+          "id": "mc-bat-house",
+          "instructions": "Find and tag the NFC dot at the Bat House",
+          "title": "Bat House",
+          "type": "nfc"
+        }
+      ],
+      "location": "mill-creek-park",
+      "name": "Mill Creek Park",
+      "status": "Draft"
+    },
+    {
+      "items": [
+        {
+          "codes": [],
+          "id": "spider-web",
+          "instructions": "Find a spider web and take its picture. No spiders necessary.",
+          "title": "Spider web",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "spring-flower",
+          "instructions": "Find a spring flower in bloom. Take a picture.",
+          "title": "Spring flower in bloom",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "invasive-plant",
+          "instructions": "Find an invasive plant. Take a picture.",
+          "title": "Invasive plant",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "three-leaves",
+          "instructions": "Find three different types of leaves. Take a picture of them together.",
+          "title": "Three types of leaves",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "litter",
+          "instructions": "Find 2 pieces of litter. Take a picture of you disposing of them properly.",
+          "title": "2 pieces of litter",
+          "type": "photo"
+        },
+        {
+          "codes": [],
+          "id": "natural-objects",
+          "instructions": "Find two interesting shaped natural objects, such as rocks, pinecones, or acorns. Take a picture.",
+          "title": "Two interesting natural objects",
+          "type": "photo"
+        },
+        {
+          "codes": [
+            "PZATS"
+          ],
+          "id": "bluebird-house",
+          "instructions": "Find and tag the NFC dot at a Blue Bird House",
+          "title": "Blue Bird House",
+          "type": "nfc"
+        },
+        {
+          "codes": [],
+          "id": "wp-kestrel-house",
+          "instructions": "Find and take a picture of a Kestrel House",
+          "title": "Kestrel House",
+          "type": "photo"
+        },
+        {
+          "codes": [
+            "634QR"
+          ],
+          "id": "wp-wetland-sign",
+          "instructions": "Find and tag the NFC dot at the Wetland sign",
+          "title": "Wetland sign",
+          "type": "nfc"
+        },
+        {
+          "codes": [
+            "C73JX"
+          ],
+          "id": "wp-pollinator-garden",
+          "instructions": "Find and tag the NFC dot at a Pollinator Garden",
+          "title": "Pollinator Garden",
+          "type": "nfc"
+        }
+      ],
+      "location": "weisel-preserve",
+      "name": "Weisel Preserve",
+      "status": "Draft"
+    }
+  ]
+}
