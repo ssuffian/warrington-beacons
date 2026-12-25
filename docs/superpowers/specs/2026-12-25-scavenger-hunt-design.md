@@ -113,8 +113,14 @@ finished in season; editors can reword it in the Sheet at any time.
 - **iPhone:** Associated Domains universal link plus
   `server/.well-known/apple-app-site-association`. iPhones that run iOS 17 read
   dots in the background, so no in-app scanner or NFC entitlement is needed.
-- **Android:** an `NDEF_DISCOVERED` intent filter for the host and `/hunt/t/`
-  path on `MainActivity`, handled for both cold start and `onNewIntent`.
+- **Android:** support both dispatch paths on `MainActivity`, for cold start and
+  `onNewIntent`: an `NDEF_DISCOVERED` filter for older versions, and verified
+  App Links (`ACTION_VIEW`, `autoVerify`) for Android 16 and later. App Links
+  need `server/.well-known/assetlinks.json` with the SHA-256 fingerprint of the
+  **Play app signing** certificate from Play Console, not the local upload key.
+- **Extra tap (call):** iPhones, and newer Android versions, show a notification
+  that the visitor taps to open the app. On-screen instructions say so. There is
+  no in-app scanner; adding one would need NFC permissions in both apps.
 - **App not installed:** `server/hunt/t/index.html` explains the hunt and links
   to both stores. It does not record anything.
 - Unknown code: "This dot isn't part of a current hunt", never a crash.
@@ -127,6 +133,12 @@ finished in season; editors can reword it in the Sheet at any time.
   belong to an item at a park, so a third tab, `Hunt Dots`, has `code`,
   `itemKey`, `location`, `status`.
   Statuses follow the existing Draft / Active / Retired values.
+- **Draft hunts (call):** published with their status but not listed in the app.
+  The Tours card is hidden until at least one hunt is Active. Tapping a dot or
+  opening a hunt link for a Draft hunt opens it labelled "Preview", so staff can
+  test real dots in the released app and store reviewers can be given a link.
+  Draft items and dots work in Preview only. A preview earns no permanent badge.
+  Retired hunts are not published.
 - **Separate contract (call):** `server/api/hunt/v1/hunts.json` with its own
   immutable `schema.json`. The v5 schema is frozen, and a v6 would stop data
   updates for v5 apps and prompt everyone to update.
@@ -148,7 +160,8 @@ finished in season; editors can reword it in the Sheet at any time.
 - Name, progress and badges in app-private storage, keyed by location and
   `itemKey`. Photos are downsized copies in app-private storage and are not
   added to the visitor's photo library (call).
-- Exclude hunt photos from iCloud and Google backups (call).
+- Exclude all hunt data from iCloud and Google backups, so it stays on the phone
+  as requested (call). Badges therefore do not move to a replacement phone.
 - iOS adds a camera usage description. Android uses the system camera and photo
   picker, so it needs no camera or storage permission.
 - Update `privacy.html` before release: camera, name, photos, NFC, all local.
@@ -160,20 +173,20 @@ finished in season; editors can reword it in the Sheet at any time.
 - Unit tests on both platforms for progress, code matching, badge permanence and
   retired items. UI check of the full flow in simulator and emulator.
 - A debug way to inject a hunt link, like the fake-beacon scripts.
-- Physical-device check with a real written dot on one iPhone and one Android
-  phone, app closed and app open. Simulators cannot prove NFC works.
+- Physical-device check with a real written dot on an iPhone, an Android 16+
+  phone and an older Android phone, app closed and app open. Simulators cannot prove NFC works.
 - Confirm the exported IPA really contains the Associated Domains entitlement:
   the release flow archives unsigned, then signs during export.
 
 ## Rollout
 
-1. Publish the schema, tabs, hunt file, association file and landing page.
+1. Publish the schema, tabs, hunt file, both link-association files, and landing page.
 2. Release both apps through the existing workflows, updating
    `server/api/app-builds.json`. Store uploads need Steve's go-ahead.
 3. Write, label and install the dots. Do not lock a dot until it has been tested.
    Hunts stay Draft in the Sheet until their dots are up.
 
-Needs a person: adding the tabs to the live Sheet, buying, writing and placing
+Needs a person: the Play app signing fingerprint, adding the tabs to the live Sheet, buying, writing and placing
 dots, and the physical-device checks.
 
 ## Left to the builder
