@@ -33,6 +33,7 @@ jobs:
           python3 scripts/validate_api_contract.py server/api/v3/schema.json server/api/v3/trails.json
           python3 scripts/validate_api_contract.py server/api/v4/schema.json server/api/v4/trails.json
           python3 scripts/validate_api_contract.py server/api/v5/schema.json server/api/v5/trails.json
+          python3 scripts/hunts.py --check server/api/hunt/v1/hunts.json
           python3 scripts/validate_app_builds.py
       - name: Build image library
         run: |
@@ -51,6 +52,8 @@ jobs:
           test -n "$DATA_STATUS_PASSWORD" || { echo "::error::Set the DATA_STATUS_PASSWORD Actions secret."; exit 1; }
           python3 scripts/build_data_status.py server/status/index.html
           python3 scripts/package_status_validator.py server/status/validator.zip
+      # Keep v3, or explicitly include dotfiles: v4 drops server/.well-known,
+      # which lets NFC dot links open the mobile apps.
       - uses: actions/upload-pages-artifact@v3
         id: upload
         with:
