@@ -16,3 +16,5 @@
 -keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntProgress { <fields>; <init>(...); }
 -keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntBadge { <fields>; <init>(...); }
 -keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntBadgeItem { <fields>; <init>(...); }
+# The "Update available" check reads the published version index with Gson.
+-keep,allowoptimization class org.warringtontownship.parks.android.data.network.ApiVersions { <fields>; <init>(...); }
