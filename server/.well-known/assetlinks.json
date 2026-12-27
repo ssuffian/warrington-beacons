@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.warringtontownship.talkingtrails",
+      "sha256_cert_fingerprints": [
+        "1E:F7:30:A9:43:BA:E3:29:A3:A7:9A:90:67:A5:68:1B:6E:79:1E:3D:55:20:E0:08:1D:BE:8F:4D:E0:7E:ED:98",
+        "85:FB:06:1C:A0:6C:E4:0B:F2:92:A0:EA:CF:55:BE:4F:5F:67:43:5C:F9:1A:D0:1C:F3:02:F2:5E:E1:8B:4C:92"
+      ]
+    }
+  }
+]
