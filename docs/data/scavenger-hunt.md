@@ -40,7 +40,7 @@ Locations tab.
 
 | Status | Badge | Item or dot |
 |---|---|---|
-| `Draft` | Hidden. Opens only from one of its dots or codes, marked **Preview**, and earns no badge | Included in Draft badges only |
+| `Draft` | Hidden. Opens only by tapping one of its dots, marked **Preview**, and earns no badge | Included in Draft badges only |
 | `Active` | Shown to everyone | Included |
 | `Retired` | Removed; people keep badges they earned | Removed |
 

@@ -25,7 +25,7 @@ data class Hunt(
     val status: String,
     val items: List<HuntItem>,
 ) {
-    /** Draft hunts open only from a dot or code, so staff can test them before they go live. */
+    /** Draft hunts open only from a dot, so staff can test them before they go live. */
     val isPreview: Boolean get() = status != "Active"
 
     /**

@@ -100,6 +100,8 @@ class HuntSession(
         if ((match == null || match.first.isPreview) && !online) return RedeemResult.Offline
         if (match == null) return RedeemResult.Unknown
         val (hunt, item) = match
+        // Other drafts are only for staff, who open them from their dots.
+        if (inHunt != null && hunt.isPreview && hunt.id != inHunt) return RedeemResult.Unknown
         val current = load().hunts.find { it.id == inHunt }
         if (current != null && current.location != hunt.location) return RedeemResult.OtherHunt(code, hunt, item, current)
         if (store.progress.value.isFound(hunt, item.id)) return RedeemResult.AlreadyFound(hunt, item)

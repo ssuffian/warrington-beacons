@@ -145,6 +145,17 @@ class HuntSessionTest {
     }
 
     @Test
+    fun `a code typed for a draft hunt is not offered`() = runBlocking {
+        val drafts = listOf(hunt("b", status = "Draft", code = "BBBBB"), hunt("a", id = "next", status = "Draft", code = "CCCCC"))
+        served = HuntData(drafts + hunt("a", code = "AAAAA"))
+        assertEquals(RedeemResult.Unknown, session.redeem("BBBBB", inHunt = "a"))
+        assertEquals(RedeemResult.Unknown, session.redeem("CCCCC", inHunt = "a"))
+        assertTrue(store.progress.value.isEmpty)
+        // Staff can still type the codes of a draft they opened from its dot.
+        assertTrue(session.redeem("BBBBB", inHunt = "b") is RedeemResult.Found)
+    }
+
+    @Test
     fun `a code typed in either badge at its park counts without asking`() = runBlocking {
         val dotOnly = hunt(id = "dots").copy(items = hunt().items.takeLast(1))
         served = HuntData(listOf(hunt(), dotOnly))

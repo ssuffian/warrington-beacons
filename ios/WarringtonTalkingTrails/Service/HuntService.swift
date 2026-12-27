@@ -133,6 +133,8 @@ final class HuntService {
         // Crediting a preview from an old copy would lose a visitor's find once the hunt is live.
         if match?.0.isPreview != false, !online { return .offline }
         guard let (hunt, item) = match else { return .unknown }
+        // Other drafts are only for staff, who open them from their dots.
+        if let inHunt, hunt.isPreview, hunt.id != inHunt { return .unknown }
         if let current = data?.hunts.first(where: { $0.id == inHunt }), current.location != hunt.location {
             return .otherHunt(code: code, hunt, item, current: current)
         }

@@ -219,7 +219,8 @@ These replace the matching parts above.
 - A hunt lists its items under "Take a photo" and "Find the dot". Typing a code is one
   fallback link under the dots: "Dot not scanning? Type its code."
 - A code typed in one park's hunt that belongs to another park is not counted straight away.
-  The app says whose it is and offers "Count it" or "Type it again". Badges at the same park
+  The app says whose it is and offers "Count it" or "Type it again". A Draft hunt is never offered: its
+  code "isn't part of a current hunt" unless typed in that draft. Badges at the same park
   still share finds, and a tapped dot still counts at once, since the visitor is standing there.
 - A photo taken with the camera away from the park gets the "Use this photo?" question, combined
   with the recognition question when both apply. It never refuses a photo, and never asks for

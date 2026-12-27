@@ -413,6 +413,20 @@ final class HuntServiceTests: XCTestCase {
         XCTAssertEqual(result, .found(here, here.items[9]))
     }
 
+    func testACodeTypedForADraftHuntIsNotOffered() async {
+        let draft = hunt("b", status: "Draft", code: "BBBBB")
+        serve([draft, hunt("a", status: "Draft", code: "CCCCC", id: "next"), hunt("a", code: "AAAAA")])
+        let service = service()
+        var result = await service.redeem("BBBBB", inHunt: "a")
+        XCTAssertEqual(result, .unknown)
+        result = await service.redeem("CCCCC", inHunt: "a")
+        XCTAssertEqual(result, .unknown)
+        XCTAssertTrue(service.store.progress.isEmpty)
+        // Staff can still type the codes of a draft they opened from its dot.
+        result = await service.redeem("BBBBB", inHunt: "b")
+        XCTAssertEqual(result, .found(draft, draft.items[9]))
+    }
+
     func testACodeTypedInEitherBadgeAtItsParkCountsWithoutAsking() async {
         var dotOnly = hunt(id: "dots")
         dotOnly.items = [hunt().items[9]]

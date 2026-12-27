@@ -31,7 +31,7 @@ struct Hunt: Codable, Equatable, Identifiable {
     let status: String
     var items: [HuntItem]
 
-    /// Draft hunts open only from a dot or code, so staff can test them before they go live.
+    /// Draft hunts open only from a dot, so staff can test them before they go live.
     var isPreview: Bool { status != "Active" }
 
     /// Progress is kept per park, so an item shared by two of its badges is found once for both.
