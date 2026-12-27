@@ -29,6 +29,18 @@ object PhotoCheck {
         return found != null && found.none { it in expected }
     }
 
+    /** What to ask before using a photo, or null to use it without asking. [awayFrom] is the park the visitor isn't at. */
+    fun question(itemTitle: String, unlikely: Boolean, awayFrom: String?): String? {
+        val away = awayFrom?.let { "ou don't seem to be at $it" }
+        val item = if (unlikely) "e're not sure it shows this item: $itemTitle" else null
+        return when {
+            away != null && item != null -> "Y$away, and w$item. You can use it anyway."
+            away != null -> "Y$away. You can use it anyway."
+            item != null -> "W$item. You can use it anyway."
+            else -> null
+        }
+    }
+
     suspend fun labels(photo: Bitmap): List<String>? = suspendCancellableCoroutine { result ->
         val labeler = ImageLabeling.getClient(
             ImageLabelerOptions.Builder().setConfidenceThreshold(MIN_CONFIDENCE).build(),

@@ -135,6 +135,25 @@ class HuntSessionTest {
     }
 
     @Test
+    fun `a code typed in another park's hunt asks before counting`() = runBlocking {
+        val (here, there) = hunt("a", code = "AAAAA") to hunt("b", code = "BBBBB")
+        served = HuntData(listOf(here, there))
+        assertEquals(RedeemResult.OtherHunt("BBBBB", there, there.items.last(), here), session.redeem("bbb-bb", inHunt = "a"))
+        assertEquals(0, store.progress.value.foundCount(there))
+        assertTrue(session.redeem("BBBBB") is RedeemResult.Found)
+        assertTrue(session.redeem("AAAAA", inHunt = "a") is RedeemResult.Found)
+    }
+
+    @Test
+    fun `a code typed in either badge at its park counts without asking`() = runBlocking {
+        val dotOnly = hunt(id = "dots").copy(items = hunt().items.takeLast(1))
+        served = HuntData(listOf(hunt(), dotOnly))
+        assertEquals("dots", (session.redeem("AB2CD", inHunt = "dots") as RedeemResult.Found).hunt.id)
+        served = HuntData(listOf(hunt(), hunt(id = "photos", code = "PPPPP")))
+        assertTrue(newSession().redeem("PPPPP", inHunt = "park") !is RedeemResult.OtherHunt)
+    }
+
+    @Test
     fun `an active hunt is preferred over a draft that shares its dot`() = runBlocking {
         served = HuntData(listOf(hunt(id = "next", status = "Draft"), hunt()))
         assertEquals("park", (session.redeem("AB2CD") as RedeemResult.Found).hunt.id)

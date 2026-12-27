@@ -10,6 +10,8 @@ import Observation
 enum HuntRedeemResult: Equatable {
     case found(Hunt, HuntItem)
     case alreadyFound(Hunt, HuntItem)
+    /// A code typed in `current` is for a hunt at another park. Nothing is counted until the visitor says so.
+    case otherHunt(code: String, Hunt, HuntItem, current: Hunt)
     case unknown
     case notSaved
     /// Only an older copy of the hunts was available, and it cannot tell whether this dot counts.
@@ -18,7 +20,7 @@ enum HuntRedeemResult: Equatable {
     var hunt: Hunt? {
         switch self {
         case .found(let hunt, _), .alreadyFound(let hunt, _): return hunt
-        case .unknown, .notSaved, .offline: return nil
+        case .otherHunt, .unknown, .notSaved, .offline: return nil
         }
     }
 
@@ -26,6 +28,7 @@ enum HuntRedeemResult: Equatable {
         switch self {
         case .found(_, let item): return "Found: \(item.title)"
         case .alreadyFound: return "Already found"
+        case .otherHunt: return nil
         case .unknown: return "This dot isn't part of a current hunt."
         case .notSaved: return "We couldn't save that. Please try again."
         case .offline: return "Connect to the internet, then try this dot again."
@@ -120,15 +123,19 @@ final class HuntService {
         return await redeem(link.absoluteString)
     }
 
-    func redeem(_ input: String) async -> HuntRedeemResult {
+    /// `inHunt` is the id of the hunt a code was typed in. Leave it out for a tapped dot, which shows where the visitor is.
+    func redeem(_ input: String, inHunt: String? = nil) async -> HuntRedeemResult {
         guard let code = HuntLink.parseCode(input) else { return .unknown }
         let loadsBefore = loads
-        var match = await load().find(code: code)
+        var match = await load().find(code: code, inHunt: inHunt)
         // This copy may be from before the dot was added or its hunt went live, so look once more.
-        if match?.0.isPreview != false, loads == loadsBefore { match = await reload().find(code: code) }
+        if match?.0.isPreview != false, loads == loadsBefore { match = await reload().find(code: code, inHunt: inHunt) }
         // Crediting a preview from an old copy would lose a visitor's find once the hunt is live.
         if match?.0.isPreview != false, !online { return .offline }
         guard let (hunt, item) = match else { return .unknown }
+        if let current = data?.hunts.first(where: { $0.id == inHunt }), current.location != hunt.location {
+            return .otherHunt(code: code, hunt, item, current: current)
+        }
         if store.progress.isFound(hunt, itemId: item.id) { return .alreadyFound(hunt, item) }
         return complete(hunt, item.id) ? .found(hunt, item) : .notSaved
     }
@@ -198,16 +205,20 @@ extension HuntService {
 
 #if DEBUG
 extension HuntService {
-    /// For testScavengerHunt: one short active hunt and an empty temporary folder.
+    /// For the hunt UI tests: two short active hunts and an empty temporary folder.
     private static var uiTest: HuntService {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let hunt = Hunt(id: "test", badge: "Test Spotter", location: "test", name: "Test Park", status: "Active", items: [
             HuntItem(id: "web", title: "Test web", instructions: "Find a web.", type: "photo", codes: [], lookFor: "spiderweb"),
             HuntItem(id: "dot", title: "Test dot", instructions: "Find the dot.", type: "nfc", codes: ["AB2CD"])
         ])
+        let other = Hunt(id: "other", badge: "Other Spotter", location: "other", name: "Other Park", status: "Active", items: [
+            HuntItem(id: "sign", title: "Other sign", instructions: "Find the sign.", type: "nfc", codes: ["CD3EF"]),
+            HuntItem(id: "box", title: "Other box", instructions: "Find the box.", type: "nfc", codes: ["CD4EF"])
+        ])
         return HuntService(store: HuntStore(root: folder), savedCopy: folder.appendingPathComponent("hunts.json"),
                            bundledCopy: { throw URLError(.fileDoesNotExist) },
-                           fetch: { try JSONEncoder().encode(HuntData(hunts: [hunt])) })
+                           fetch: { try JSONEncoder().encode(HuntData(hunts: [hunt, other])) })
     }
 }
 #endif

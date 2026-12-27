@@ -4,6 +4,7 @@
 //
 
 import AVFoundation
+import CoreLocation
 import PhotosUI
 import SwiftUI
 
@@ -20,7 +21,8 @@ struct HuntView: View {
     @State private var pickerItem: HuntItem?
     @State private var showPicker = false
     @State private var picked: PhotosPickerItem?
-    @State private var unsure: (item: HuntItem, jpeg: Data)?
+    @State private var unsure: (item: HuntItem, question: String, jpeg: Data)?
+    @State private var phone = PhoneLocation()
     /// Changes when a photo does, since a retaken photo keeps its file name.
     @State private var photoVersion = 0
     @State private var opened: String?
@@ -70,7 +72,7 @@ struct HuntView: View {
             hunts.opened(huntId)
         }
         .navigationDestination(item: $opened) { HuntView(huntId: $0) }
-        .codeAlert(isPresented: $enteringCode) { if $0 != huntId { opened = $0 } }
+        .codeAlert(isPresented: $enteringCode, huntId: huntId) { if $0 != huntId { opened = $0 } }
         .confirmationDialog("Start over?", isPresented: $startingOver, titleVisibility: .visible) {
             Button("Start over", role: .destructive) {
                 if let hunt, !hunts.startOver(hunt) { hunts.message = "We couldn't save that. Please try again." }
@@ -82,7 +84,7 @@ struct HuntView: View {
             Button("Use photo") { save(photo.item, photo.jpeg) }
             Button("Try again", role: .cancel) {}
         } message: { photo in
-            Text("We're not sure it shows this item: \(photo.item.title). You can use it anyway.")
+            Text(photo.question)
         }
         .alert("Camera access is off", isPresented: $cameraDenied) {
             Button("Open Settings") {
@@ -94,9 +96,10 @@ struct HuntView: View {
         }
         // Waits for the camera to close, since iOS can drop an alert shown before then.
         .fullScreenCover(item: $cameraItem, onDismiss: {
+            let here = phone.stop()
             guard let photo = cameraPhoto else { return }
             cameraPhoto = nil
-            Task { await check(photo.image, for: photo.item) }
+            Task { await check(photo.image, for: photo.item, takenAt: here) }
         }) { item in
             CameraPicker { image in
                 if let image { cameraPhoto = (item, image) }
@@ -113,7 +116,8 @@ struct HuntView: View {
                     hunts.message = photoFailed
                     return
                 }
-                await check(image, for: item)
+                // It may be from an earlier visit, so where the phone is now says nothing.
+                await check(image, for: item, takenAt: nil)
             }
         }
     }
@@ -161,18 +165,24 @@ struct HuntView: View {
     private func openCamera(_ item: HuntItem) {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .denied, .restricted: cameraDenied = true
-        default: cameraItem = item
+        default:
+            phone.start()
+            cameraItem = item
         }
     }
 
-    private func check(_ image: UIImage, for item: HuntItem) async {
+    private func check(_ image: UIImage, for item: HuntItem, takenAt here: CLLocation?) async {
         guard let jpeg = await Task.detached(operation: { image.huntJPEG() }).value else {
             hunts.message = photoFailed
             return
         }
         let labels = PhotoCheck.canCheck(item.lookFor) ? await PhotoCheck.labels(in: jpeg) : nil
-        if PhotoCheck.isUnsure(item.lookFor, found: labels) {
-            unsure = (item, jpeg)
+        let away = here.flatMap { here in
+            hunt.flatMap { ParkCheck.isAway(park: landmarkService.getPoints(at: $0.location), from: here) ? $0.name : nil }
+        }
+        if let question = PhotoCheck.question(itemTitle: item.title, unlikely: PhotoCheck.isUnsure(item.lookFor, found: labels),
+                                              awayFrom: away) {
+            unsure = (item, question, jpeg)
         } else {
             save(item, jpeg)
         }

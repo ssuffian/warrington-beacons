@@ -38,7 +38,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>The camera is used to take scavenger hunt photos, which stay on this device.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your location is used on this device to show your position on the trail map and detect nearby trail beacons.</string>
+	<string>Your location is used on this device to show your position on the trail map, detect nearby trail beacons, and check that a scavenger hunt photo is taken at the park.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UILaunchStoryboardName</key>

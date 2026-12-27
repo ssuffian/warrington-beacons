@@ -6,6 +6,7 @@
 //  both apps must follow identical hunt rules.
 //
 
+import CoreLocation
 import XCTest
 @testable import WarringtonTalkingTrails
 
@@ -399,6 +400,32 @@ final class HuntServiceTests: XCTestCase {
         XCTAssertEqual(service.store.progress.badges.map(\.id), ["dots"])
     }
 
+    func testACodeTypedInAnotherParksHuntAsksBeforeCounting() async {
+        let here = hunt("a", code: "AAAAA"), there = hunt("b", code: "BBBBB")
+        serve([here, there])
+        let service = service()
+        var result = await service.redeem("bbb-bb", inHunt: "a")
+        XCTAssertEqual(result, .otherHunt(code: "BBBBB", there, there.items[9], current: here))
+        XCTAssertEqual(service.store.progress.foundCount(there), 0)
+        result = await service.redeem("BBBBB")
+        XCTAssertEqual(result, .found(there, there.items[9]))
+        result = await service.redeem("AAAAA", inHunt: "a")
+        XCTAssertEqual(result, .found(here, here.items[9]))
+    }
+
+    func testACodeTypedInEitherBadgeAtItsParkCountsWithoutAsking() async {
+        var dotOnly = hunt(id: "dots")
+        dotOnly.items = [hunt().items[9]]
+        serve([hunt(), dotOnly])
+        var result = await service().redeem("AB2CD", inHunt: "dots")
+        XCTAssertEqual(result, .found(dotOnly, dotOnly.items[0]))
+        try? FileManager.default.removeItem(at: root)
+        let photos = hunt(code: "PPPPP", id: "photos")
+        serve([hunt(), photos])
+        result = await service().redeem("PPPPP", inHunt: "park")
+        XCTAssertEqual(result, .found(photos, photos.items[9]))
+    }
+
     func testAnActiveHuntIsPreferredOverADraftThatSharesItsDot() async {
         serve([hunt(status: "Draft", id: "next"), hunt()])
         let service = service()
@@ -458,9 +485,44 @@ final class PhotoCheckTests: XCTestCase {
         XCTAssertTrue(PhotoCheck.isUnsure("spiderweb", found: labels))
     }
 
+    func testAsksOneQuestionWhateverTheReasons() {
+        XCTAssertNil(PhotoCheck.question(itemTitle: "Web", unlikely: false, awayFrom: nil))
+        XCTAssertEqual(PhotoCheck.question(itemTitle: "Web", unlikely: true, awayFrom: nil),
+                       "We're not sure it shows this item: Web. You can use it anyway.")
+        XCTAssertEqual(PhotoCheck.question(itemTitle: "Web", unlikely: false, awayFrom: "Mill Creek Park"),
+                       "You don't seem to be at Mill Creek Park. You can use it anyway.")
+        XCTAssertEqual(PhotoCheck.question(itemTitle: "Web", unlikely: true, awayFrom: "Mill Creek Park"),
+                       "You don't seem to be at Mill Creek Park, and we're not sure it shows this item: Web. You can use it anyway.")
+    }
+
     func testNeverAsksWhenItCannotTell() {
         XCTAssertFalse(PhotoCheck.isUnsure(nil, found: ["interior_room"]))
         XCTAssertFalse(PhotoCheck.isUnsure("flower", found: nil))
         XCTAssertFalse(PhotoCheck.isUnsure("something-newer", found: ["interior_room"]))
+    }
+}
+
+final class ParkCheckTests: XCTestCase {
+    // Two points about 1.1 km apart, north to south. 0.001 degrees of latitude is 111 m.
+    private let park = [CLLocation(latitude: 40.250, longitude: -75.17), CLLocation(latitude: 40.240, longitude: -75.17)]
+
+    private func isAway(_ latitude: Double, _ longitude: Double, accuracy: Double = 5) -> Bool {
+        ParkCheck.isAway(park: park, from: CLLocation(coordinate: .init(latitude: latitude, longitude: longitude), altitude: 0,
+                                                     horizontalAccuracy: accuracy, verticalAccuracy: -1, timestamp: Date()))
+    }
+
+    func testAsksOnlyWhenClearlyAwayFromEveryPartOfThePark() {
+        XCTAssertFalse(isAway(40.250, -75.17))
+        XCTAssertFalse(isAway(40.2533, -75.17))
+        XCTAssertTrue(isAway(40.2545, -75.17))
+        XCTAssertFalse(isAway(40.2368, -75.17))
+        XCTAssertFalse(isAway(40.250, -75.1655))
+        XCTAssertTrue(isAway(40.250, -75.165))
+    }
+
+    func testGivesAnUncertainLocationTheBenefitOfTheDoubt() {
+        XCTAssertFalse(isAway(40.2545, -75.17, accuracy: 200))
+        XCTAssertFalse(isAway(40.2545, -75.17, accuracy: -1))
+        XCTAssertFalse(ParkCheck.isAway(park: [], from: CLLocation(latitude: 0, longitude: 0)))
     }
 }

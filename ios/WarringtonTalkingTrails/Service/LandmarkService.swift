@@ -106,6 +106,13 @@ class LandmarkService {
         return landmarks
     }
 
+    /// Every mapped place and trail point at a location.
+    func getPoints(at location: String) -> [CLLocation] {
+        let places = landmarks.filter { $0.location == location }.map(\.coordinates)
+        let route = trails.filter { $0.location == location }.flatMap(\.boundaryCoordinates)
+        return (places + route).map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
+    }
+
     func getLandmarksByCategory(category: Landmark.Category) -> [Landmark] {
         return landmarksByCategory[category]!
     }

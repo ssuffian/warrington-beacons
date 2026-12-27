@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import org.warringtontownship.parks.android.hunt.RedeemResult
 
 @Composable
 fun CodeDialog(onEnter: (String) -> Unit, onDismiss: () -> Unit) {
@@ -53,13 +54,28 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
     )
 }
 
-/** A nudge, never a refusal: recognition misses plenty of real finds. */
+/** Shown when a typed code is for another park, which is often just a typing mistake. */
 @Composable
-fun UnsurePhotoDialog(itemTitle: String, onUse: () -> Unit, onDiscard: () -> Unit) {
+fun OtherHuntDialog(other: RedeemResult.OtherHunt, onCount: () -> Unit, onRetype: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("That code is for another hunt") },
+        text = {
+            Text("${other.code} is for ${other.item.title} at ${other.hunt.name}, not ${other.current.name}. " +
+                "Count it for ${other.hunt.name}, or type the code again?")
+        },
+        confirmButton = { TextButton(onClick = onCount) { Text("Count it") } },
+        dismissButton = { TextButton(onClick = onRetype) { Text("Type it again") } },
+    )
+}
+
+/** A nudge, never a refusal: the checks get plenty of real finds wrong. */
+@Composable
+fun UnsurePhotoDialog(question: String, onUse: () -> Unit, onDiscard: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDiscard,
         title = { Text("Use this photo?") },
-        text = { Text("We're not sure it shows this item: $itemTitle. You can use it anyway.") },
+        text = { Text(question) },
         confirmButton = { TextButton(onClick = onUse) { Text("Use photo") } },
         dismissButton = { TextButton(onClick = onDiscard) { Text("Try again") } },
     )

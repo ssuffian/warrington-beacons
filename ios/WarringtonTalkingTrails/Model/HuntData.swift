@@ -42,9 +42,9 @@ struct Hunt: Codable, Equatable, Identifiable {
 struct HuntData: Codable, Equatable {
     let hunts: [Hunt]
 
-    /// Prefers active hunts, since a draft badge may share their dots.
-    func find(code: String) -> (Hunt, HuntItem)? {
-        for hunt in hunts.filter({ !$0.isPreview }) + hunts.filter(\.isPreview) {
+    /// Prefers the hunt with id `inHunt`, then active hunts, since a draft badge may share their dots.
+    func find(code: String, inHunt: String? = nil) -> (Hunt, HuntItem)? {
+        for hunt in hunts.filter({ $0.id == inHunt }) + hunts.filter({ !$0.isPreview }) + hunts.filter(\.isPreview) {
             if let item = hunt.items.first(where: { $0.codes.contains(code) }) { return (hunt, item) }
         }
         return nil

@@ -14,6 +14,9 @@ sealed interface RedeemResult {
     data class Found(val hunt: Hunt, val item: HuntItem) : RedeemResult
     data class AlreadyFound(val hunt: Hunt, val item: HuntItem) : RedeemResult
     data object Unknown : RedeemResult
+
+    /** A code typed in [current] is for a hunt at another park. Nothing is counted until the visitor says so. */
+    data class OtherHunt(val code: String, val hunt: Hunt, val item: HuntItem, val current: Hunt) : RedeemResult
     data object NotSaved : RedeemResult
 
     /** Only an older copy of the hunts was available, and it cannot tell whether this dot counts. */
@@ -83,19 +86,22 @@ class HuntSession(
         return result
     }
 
-    suspend fun redeem(input: String): RedeemResult {
+    /** [inHunt] is the id of the hunt a code was typed in. Leave it out for a tapped dot, which shows where the visitor is. */
+    suspend fun redeem(input: String, inHunt: String? = null): RedeemResult {
         val code = HuntLink.parseCode(input) ?: return RedeemResult.Unknown
         val loadsBefore = loads
-        var match = load().find(code)
+        var match = load().find(code, inHunt)
         // This copy may be from before the dot was added or its hunt went live, so look once more.
         if ((match == null || match.first.isPreview) && loads == loadsBefore) {
             loading.withLock { if (loads == loadsBefore) reload() }
-            match = load().find(code)
+            match = load().find(code, inHunt)
         }
         // Crediting a preview from an old copy would lose a visitor's find once the hunt is live.
         if ((match == null || match.first.isPreview) && !online) return RedeemResult.Offline
         if (match == null) return RedeemResult.Unknown
         val (hunt, item) = match
+        val current = load().hunts.find { it.id == inHunt }
+        if (current != null && current.location != hunt.location) return RedeemResult.OtherHunt(code, hunt, item, current)
         if (store.progress.value.isFound(hunt, item.id)) return RedeemResult.AlreadyFound(hunt, item)
         return if (complete(hunt, item.id)) RedeemResult.Found(hunt, item) else RedeemResult.NotSaved
     }

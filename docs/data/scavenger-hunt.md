@@ -30,6 +30,9 @@ Locations tab.
 - `lookFor` is optional, for photo items: `spiderweb`, `flower`, `leaves` or `nature`. If a
   photo doesn't seem to match, the app asks "Use this photo?" It never refuses one.
   Android cannot check `spiderweb`.
+- A photo taken with the camera more than 400 m from every mapped trail point and place at the
+  badge's `location` gets the same question, if the visitor already allows precise location.
+  Photos chosen from the library are not checked for place.
 - Titles, instructions and order can change at any time. Earned badges keep the wording and
   photos they were earned with.
 

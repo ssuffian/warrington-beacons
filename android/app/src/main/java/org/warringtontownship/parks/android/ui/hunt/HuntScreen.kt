@@ -63,6 +63,7 @@ fun HuntScreen(
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val photoVersion by viewModel.photoVersion.collectAsStateWithLifecycle()
     val unsurePhoto by viewModel.unsurePhoto.collectAsStateWithLifecycle()
+    val otherHunt by viewModel.otherHunt.collectAsStateWithLifecycle()
     val messages = rememberHuntMessages(viewModel)
     val listState = rememberLazyListState()
     var enteringCode by rememberSaveable { mutableStateOf(false) }
@@ -73,12 +74,12 @@ fun HuntScreen(
     var photoItem by rememberSaveable { mutableStateOf<String?>(null) }
     val camera = rememberLauncherForActivityResult(TakePicture()) { taken ->
         val item = photoItem
-        if (taken && item != null) viewModel.savePhoto(huntId, item, cameraUri(context))
+        if (taken && item != null) viewModel.savePhoto(huntId, item, cameraUri(context), justTaken = true)
         photoItem = null
     }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { picked ->
         val item = photoItem
-        if (picked != null && item != null) viewModel.savePhoto(huntId, item, picked)
+        if (picked != null && item != null) viewModel.savePhoto(huntId, item, picked, justTaken = false)
         photoItem = null
     }
 
@@ -162,15 +163,30 @@ fun HuntScreen(
         }
     }
 
+    fun redeem(code: String, inHunt: String?) = viewModel.redeem(code, inHunt) { result ->
+        result.message()?.let(viewModel::show)
+        result.huntId()?.takeIf { it != huntId }?.let(onOpenHunt)
+    }
+    val other = otherHunt?.takeIf { it.current.id == huntId }
     if (unsurePhoto?.huntId == huntId) {
-        UnsurePhotoDialog(unsurePhoto?.item?.title.orEmpty(), viewModel::useUnsurePhoto, viewModel::discardUnsurePhoto)
+        UnsurePhotoDialog(unsurePhoto?.question.orEmpty(), viewModel::useUnsurePhoto, viewModel::discardUnsurePhoto)
+    } else if (other != null) {
+        OtherHuntDialog(
+            other,
+            onCount = {
+                viewModel.otherHuntAnswered()
+                redeem(other.code, inHunt = null)
+            },
+            onRetype = {
+                viewModel.otherHuntAnswered()
+                enteringCode = true
+            },
+            onDismiss = viewModel::otherHuntAnswered,
+        )
     } else if (enteringCode) {
         CodeDialog(onEnter = { code ->
             enteringCode = false
-            viewModel.redeem(code) { result ->
-                result.message()?.let(viewModel::show)
-                result.huntId()?.takeIf { it != huntId }?.let(onOpenHunt)
-            }
+            redeem(code, inHunt = huntId)
         }, onDismiss = { enteringCode = false })
     } else if (startingOver && hunt != null) {
         ConfirmDialog(

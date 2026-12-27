@@ -133,6 +133,45 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         XCTFail("Never showed: \(text)")
     }
 
+    // A code for another park is counted only if the visitor says so.
+    func testCodeForAnotherHunt() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-hunt-test-data", "-welcome_seen", "YES"]
+        app.launch()
+        let huntTab = app.tabBars.buttons["Hunt"]
+        XCTAssertTrue(huntTab.waitForExistence(timeout: 15))
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Allow While Using App", "Allow"] where system.buttons[label].waitForExistence(timeout: 3) {
+            system.buttons[label].tap()
+        }
+        huntTab.tap()
+        XCTAssertTrue(app.staticTexts["Test Park"].waitForExistence(timeout: 10))
+        app.staticTexts["Test Park"].tap()
+
+        let entry = app.alerts["Enter code"], other = app.alerts["That code is for another hunt"]
+        func type(_ code: String) {
+            XCTAssertTrue(entry.waitForExistence(timeout: 5))
+            entry.textFields.firstMatch.typeText(code)
+            entry.buttons["Enter"].tap()
+        }
+        app.buttons["Dot not scanning? Type its code."].tap()
+        type("cd3ef")
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        attach(app, name: "hunt-other-code")
+        other.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Test Park"].waitForExistence(timeout: 5))
+
+        app.buttons["Dot not scanning? Type its code."].tap()
+        type("cd3ef")
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.buttons["Type it again"].tap()
+        type("cd4ef")
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.buttons["Count it"].tap()
+        XCTAssertTrue(app.navigationBars["Other Park"].waitForExistence(timeout: 5), "Counting it should open its hunt")
+        XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 5), "Only the code that was counted")
+    }
+
     // A dot's link opens its hunt with the app closed, then again with the app open on
     // another tab.
     func testDotLinks() throws {

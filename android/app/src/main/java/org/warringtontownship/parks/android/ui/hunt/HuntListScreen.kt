@@ -172,5 +172,5 @@ fun HuntListScreen(
 fun RedeemResult.huntId(): String? = when (this) {
     is RedeemResult.Found -> hunt.id
     is RedeemResult.AlreadyFound -> hunt.id
-    RedeemResult.Unknown, RedeemResult.NotSaved, RedeemResult.Offline -> null
+    is RedeemResult.OtherHunt, RedeemResult.Unknown, RedeemResult.NotSaved, RedeemResult.Offline -> null
 }
