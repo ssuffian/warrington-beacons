@@ -47,7 +47,8 @@ outputs/                 Local generated deliverables; one plural output directo
 `server/talking-trails.kml` owns point coordinates and route geometry. The
 master Sheet owns text, images, beacon configuration, trail membership, stop
 order and directional instructions. Join places using stable `recordKey`
-values, and trails using canonical string `trailId` values. A place without
+values, and trails using canonical string `trailId` values. The Sheet also owns
+[scavenger hunts](docs/data/scavenger-hunt.md). A place without
 physical beacon hardware must not receive an invented Minor.
 
 Released apps pin a major API contract under `server/api/vN/`. The current

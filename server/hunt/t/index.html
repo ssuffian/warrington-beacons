@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Scavenger hunt — Warrington Talking Trails</title>
+<style>
+  body { margin: 0; padding: 2rem 1.25rem 4rem; color: #1a1c19; background: #fff;
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; }
+  h1 { font-size: 1.7rem; line-height: 1.2; }
+  a { color: #2e6b3e; }
+  .button { display: block; margin: .75rem 0; padding: .8rem 1rem; border-radius: 8px;
+    background: #2e6b3e; color: #fff; text-align: center; text-decoration: none; font-weight: 600; }
+  strong { letter-spacing: .1em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>You found a scavenger hunt dot!</h1>
+  <p>Get the free Warrington Talking Trails app, then tap the dot again.</p>
+  <a class="button" href="https://apps.apple.com/app/id1532727572">Get the iPhone app</a>
+  <a class="button" href="https://play.google.com/store/apps/details?id=org.warringtontownship.talkingtrails">Get the Android app</a>
+  <p id="code" hidden>Or enter this code in the app: <strong></strong></p>
+  <p><a href="/">About the app</a> · <a href="/privacy.html">Privacy policy</a></p>
+</main>
+<script>
+  const code = (new URLSearchParams(location.search).get("c") || "").toUpperCase();
+  if (/^[2-9A-HJKMNP-Z]{5}$/.test(code)) {
+    const line = document.querySelector("#code");
+    line.querySelector("strong").textContent = code;
+    line.hidden = false;
+  }
+</script>
+</body>
+</html>

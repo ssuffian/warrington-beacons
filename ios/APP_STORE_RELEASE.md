@@ -66,6 +66,9 @@ URLs:
 
 - App Privacy: Data Not Collected, after confirming the release build contains
   no additional analytics or third-party SDKs.
+  Hunt photos and names stay on the device, so they are not "collected".
+- Associated Domains (`applinks:trails.warringtoneac.org`) must be in the exported
+  app's entitlements, or NFC dots open the website instead.
 - Tracking: No.
 - Advertising identifier: No.
 - Export compliance: the app uses only Apple-provided HTTPS networking and is
@@ -84,7 +87,9 @@ URLs:
 > and tours can be opened from the Trail Tours tab. Location is used to show the
 > user's position and Bluetooth/iBeacon proximity is used to select a nearby
 > landmark. Location and beacon observations are processed on-device and are
-> not sent to the developer. The app has no login or purchases.
+> not sent to the developer. The app has no login or purchases. In the scavenger
+> hunt, the camera and photo picker are used only for photos the visitor keeps on
+> their own phone. NFC dots can be tried without hardware: tap Enter code.
 
 ## Submission checklist
 

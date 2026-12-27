@@ -121,6 +121,10 @@ publishes nothing and keeps the last good data; that run still succeeds and
 records the report for the dashboard. The publishing dashboard shows editors
 the live validation result and pending changes. Site deploys serve only the
 committed data and must never regenerate app JSON themselves.
+Scavenger hunts (`Badges`, `Hunt Items` and `Hunt Dots` tabs) publish in their own
+job of the same workflow to `server/api/hunt/v1/`, so neither blocks the other.
+That schema is immutable like the trail schemas. See `docs/data/scavenger-hunt.md`.
+Hunt names, photos, progress and badges must never leave the phone or enter backups.
 Keep only three workflows for this flow: Publish trail data, Protect published
 API contracts (schema immutability and app pins), and Deploy server files to
 Pages. Add a new major version (and point the publisher at it) only after its

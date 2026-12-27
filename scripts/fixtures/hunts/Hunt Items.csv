@@ -1,0 +1,20 @@
+itemKey,badges,order,title,instructions,type,status,lookFor
+spider-web,"lions-pride-park, lower-nike-park, mill-creek-park, weisel-preserve",1,Spider web,Find a spider web and take its picture. No spiders necessary.,photo,Active,spiderweb
+spring-flower,"lions-pride-park, lower-nike-park, mill-creek-park, weisel-preserve",2,Spring flower in bloom,Find a spring flower in bloom. Take a picture.,photo,Active,flower
+invasive-plant,"lions-pride-park, lower-nike-park, mill-creek-park, weisel-preserve",3,Invasive plant,Find an invasive plant. Take a picture.,photo,Active,
+three-leaves,"lions-pride-park, lower-nike-park, mill-creek-park, weisel-preserve",4,Three types of leaves,Find three different types of leaves. Take a picture of them together.,photo,Active,leaves
+litter,"lions-pride-park, lower-nike-park, mill-creek-park, weisel-preserve",5,2 pieces of litter,Find 2 pieces of litter. Take a picture of you disposing of them properly.,photo,Active,
+natural-objects,"lions-pride-park, lower-nike-park, mill-creek-park, weisel-preserve",6,Two interesting natural objects,"Find two interesting shaped natural objects, such as rocks, pinecones, or acorns. Take a picture.",photo,Active,nature
+bluebird-house,"lions-pride-park, lower-nike-park, mill-creek-park, weisel-preserve",7,Blue Bird House,Find and tag the NFC dot at a Blue Bird House,nfc,Active,
+lp-purple-martin,lions-pride-park,8,Purple Martin Gourd House,Find and tag the NFC dot at the Purple Martin Gourd House,nfc,Active,
+lp-wetland-sign,lions-pride-park,9,Wetland sign,Find and tag the NFC dot at the Wetland sign,nfc,Active,
+lp-pollinator-garden,lions-pride-park,10,Pollinator Garden,Find and tag the NFC dot at a Pollinator Garden,nfc,Active,
+ln-bird-blind,lower-nike-park,8,Bird Blind,Find and tag the NFC dot at the Bird Blind,nfc,Active,
+ln-chimney-swift,lower-nike-park,9,Chimney Swift Tower,Find and tag the NFC dot at the Chimney Swift Tower,nfc,Active,
+ln-pollinator-garden,lower-nike-park,10,Pollinator Garden,Find and tag the NFC dot at a Pollinator Garden,nfc,Active,
+mc-stream-bank,mill-creek-park,8,Stream bank,Find an eroding or healthy stream bank. Take a picture.,photo,Active,
+mc-bird-blind,mill-creek-park,9,Bird Blind,Find and tag the NFC dot at the Bird Blind,nfc,Active,
+mc-bat-house,mill-creek-park,10,Bat House,Find and tag the NFC dot at the Bat House,nfc,Active,
+wp-kestrel-house,weisel-preserve,8,Kestrel House,Find and take a picture of a Kestrel House,photo,Active,
+wp-wetland-sign,weisel-preserve,9,Wetland sign,Find and tag the NFC dot at the Wetland sign,nfc,Active,
+wp-pollinator-garden,weisel-preserve,10,Pollinator Garden,Find and tag the NFC dot at a Pollinator Garden,nfc,Active,

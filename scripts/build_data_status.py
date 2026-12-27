@@ -11,6 +11,7 @@ from subprocess import check_output
 from zoneinfo import ZoneInfo
 
 from fetch_master_sheet import SHEET_ID, tab_gids, tab_urls
+from hunts import HUNT_TABS
 from master_sheet import APP_UPDATE_REQUIRED
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -191,6 +192,7 @@ def build(password=None):
     manifest = json.loads((ROOT / "server/api/app-builds.json").read_text(encoding="utf-8"))
     public_apps = render_public_apps(manifest)
     live_tabs = escape(json.dumps(tab_urls(SHEET_ID)))
+    hunt_tabs = escape(json.dumps(tab_urls(SHEET_ID, HUNT_TABS)))
     api_version = Path(APP_DATA).parent.name
     brand = '<a class="brand" href="/"><img src="/site/app-icon.png" width="32" height="32" alt="">Warrington Talking Trails</a>'
     css = (ROOT / "scripts/status/status.css").read_text()
@@ -201,7 +203,9 @@ def build(password=None):
         gids = tab_gids(SHEET_ID)
     except OSError:
         gids = {}  # Row links are omitted rather than pointing at a wrong tab.
-    sheet_tabs = escape(json.dumps({"Guide": tab_urls(SHEET_ID)["Beacons"].replace("sheet=Beacons", "sheet=Guide"), **tab_urls(SHEET_ID)}))
+    sheet_tabs = escape(json.dumps({"Guide": tab_urls(SHEET_ID)["Beacons"].replace("sheet=Beacons", "sheet=Guide"), **tab_urls(SHEET_ID),
+                                    # A tab that does not exist would show another tab's rows.
+                                    **tab_urls(SHEET_ID, [tab for tab in HUNT_TABS if tab in gids])}))
     prompt, hidden = "", ""
     if password:
         hidden = " hidden"
@@ -244,13 +248,17 @@ def build(password=None):
     <div class="workspace">
       <nav aria-label="Dashboard views"><a href="#live-check">Live validation</a><a href="#attempt">Publishing history</a><a href="#release">Release details</a><a href="#map">Map</a><a href="#sheet">Sheet</a></nav>
       <div class="views">
-      <section id="live-check" class="panel validation" data-tabs="{live_tabs}">
+      <section id="live-check" class="panel validation" data-tabs="{live_tabs}" data-hunt-tabs="{hunt_tabs}">
         <div class="card-head"><h2>Live Sheet validation</h2><button id="check-again" type="button" hidden>Check again</button></div>
         <div class="signal" role="status"><strong id="live-result">Live check unavailable</strong>
           <p id="live-description">Enable JavaScript to compare the live Sheet with {api_version}.</p></div>
         <a id="next-action" class="action" hidden></a>
         <details id="live-issues" hidden><summary></summary><ul class="issue-list" id="live-errors"></ul></details>
         <section class="published" id="pending-changes" hidden><h3>Pending changes</h3><div></div></section>
+        <section class="published" id="hunt-check"><h3>Scavenger hunt</h3>
+          <div role="status"><strong id="hunt-result">Checking</strong> <p id="hunt-description"></p></div>
+          <details hidden><summary></summary><ul class="issue-list"></ul></details>
+          <p id="hunt-warnings"></p></section>
       </section>
       <section class="panel" id="attempt" data-current-api="{api_version}"><h2>Last publishing run</h2>
         <p id="attempt-result">Publishing history unavailable.</p><div id="attempt-date" class="attempt-time"></div>
@@ -399,9 +407,10 @@ def build(password=None):
           }};
           worker.onmessage = finish(event => resolve(event.data));
           worker.onerror = finish(reject);
-          worker.postMessage(JSON.parse(live.dataset.tabs));
+          worker.postMessage({{ tabs: JSON.parse(live.dataset.tabs), huntTabs: JSON.parse(live.dataset.huntTabs) }});
         }});
         if (report.unavailable) throw new Error("Live check unavailable");
+        showHunts(report.hunts);
         const checked = new Date().toLocaleTimeString([], {{ hour: "numeric", minute: "2-digit" }});
         count.textContent = String(report.errors.length);
         stamp.textContent = `Checked at ${{checked}}`;
@@ -441,6 +450,7 @@ def build(password=None):
           }}
         }}
       }} catch {{
+        showHunts({{ status: "UNAVAILABLE", errors: [], warnings: [] }});
         sheetState.textContent = "Check unavailable";
         result.textContent = "Live check unavailable";
         description.textContent = "Check again to retry the live Sheet validation.";

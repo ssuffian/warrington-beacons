@@ -11,6 +11,7 @@ import SwiftUI
 struct TrailListView: View {
     
     @Environment(UserData.self) var userData
+    @Environment(HuntService.self) private var hunts
     @State var trailDetailsView = false
     
     var body: some View {
@@ -29,6 +30,7 @@ struct TrailListView: View {
                         .frame(height: 4)
                         .padding(.horizontal, 20)
                     List {
+                        if !hunts.activeHunts.isEmpty || !hunts.store.progress.badges.isEmpty { HuntCard() }
                         ForEach(landmarkService.getTrails()) { trail in
 
                             Button(action: {
@@ -47,6 +49,8 @@ struct TrailListView: View {
                 // Programmatic push of the trail detail screen. Two triggers, same
                 // destination: a row tap (trailDetailsView), and the cross-tab launch
                 // from tapping a trailhead on the park map (forceStartTour).
+                .huntDestinations()
+                .task { await hunts.load() }
                 .navigationDestination(isPresented: self.$trailDetailsView) {
                     TrailDetailsView().environment(self.userData)
                 }
@@ -64,6 +68,6 @@ struct TrailListView: View {
 
 struct LandmarksList_Previews: PreviewProvider {
     static var previews: some View {
-        TrailListView().environment(UserData.shared)
+        TrailListView().environment(UserData.shared).environment(HuntService.shared)
     }
 }

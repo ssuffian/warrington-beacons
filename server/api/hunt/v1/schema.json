@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trails.warringtoneac.org/api/hunt/v1/schema.json",
+  "title": "Warrington scavenger hunts v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["hunts"],
+  "properties": {
+    "hunts": {"type": "array", "items": {"$ref": "#/$defs/hunt"}}
+  },
+  "$defs": {
+    "slug": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "text": {"type": "string", "minLength": 1},
+    "hunt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "badge", "location", "name", "status", "items"],
+      "properties": {
+        "id": {"$ref": "#/$defs/slug"},
+        "badge": {"$ref": "#/$defs/text"},
+        "location": {"$ref": "#/$defs/slug"},
+        "name": {"$ref": "#/$defs/text"},
+        "status": {"enum": ["Active", "Draft"]},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/item"}}
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "instructions", "type", "codes"],
+      "properties": {
+        "id": {"$ref": "#/$defs/slug"},
+        "title": {"$ref": "#/$defs/text"},
+        "instructions": {"$ref": "#/$defs/text"},
+        "type": {"enum": ["photo", "nfc"]},
+        "codes": {"type": "array", "items": {"type": "string", "pattern": "^[2-9A-HJKMNP-Z]{5}$"}},
+        "lookFor": {"type": "string", "pattern": "^[a-z]+$"}
+      }
+    }
+  }
+}

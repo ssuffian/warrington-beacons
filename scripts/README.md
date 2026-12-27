@@ -20,6 +20,8 @@ in [publishing trail data](../docs/data/publishing.md).
 | `build_image_library.py` | Generate the browsable image catalog |
 | `audit_trail_kml.py` | Produce geographic audit exports |
 
+`check_hunts.py` does the same for the scavenger hunt tabs ([guide](../docs/data/scavenger-hunt.md)).
+
 ## Maintenance and historical migrations
 
 Workbook builders, reconciliation scripts, `migrate_*`, `group_*`, `link_*`,

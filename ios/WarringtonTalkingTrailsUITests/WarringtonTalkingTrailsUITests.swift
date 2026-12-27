@@ -67,6 +67,122 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         attach(app, name: "5-trail-tour")
     }
 
+    // A whole hunt: name, dot code, photo with the "are you sure" nudge, then the badge
+    // and its photos. -hunt-test-data is an Active two-item hunt in a temporary folder.
+    func testScavengerHunt() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-hunt-test-data", "-welcome_seen", "YES"]
+        app.launch()
+
+        let tours = app.tabBars.buttons["Trail Tours"]
+        XCTAssertTrue(tours.waitForExistence(timeout: 15))
+        // First launch: location, then Bluetooth, permission.
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Allow While Using App", "Allow"] where system.buttons[label].waitForExistence(timeout: 3) {
+            system.buttons[label].tap()
+        }
+        tours.tap()
+        let card = app.staticTexts["Scavenger Hunt"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "An active hunt should show its card")
+        card.tap()
+        app.staticTexts["Test Park"].tap()
+
+        let name = app.alerts["What should we call you?"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.textFields.firstMatch.typeText("Sam")
+        name.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["0 of 2 found"].waitForExistence(timeout: 5))
+        attach(app, name: "hunt-1-checklist")
+
+        app.buttons["Enter code"].tap()
+        let code = app.alerts["Enter code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        code.textFields.firstMatch.typeText("ab2 cd")
+        code.buttons["Enter"].tap()
+        XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 5))
+        attach(app, name: "hunt-2-found")
+
+        app.buttons["Choose photo"].tap()
+        let photo = app.scrollViews.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 15), "The photo picker should show the simulator's sample photos")
+        photo.tap()
+        let nudge = app.alerts["Use this photo?"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 15), "No sample photo shows a spider web")
+        attach(app, name: "hunt-3-nudge")
+        nudge.buttons["Use photo"].tap()
+
+        XCTAssertTrue(app.staticTexts["2 of 2 found"].waitForExistence(timeout: 5))
+        let badge = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Test Spotter'")).firstMatch
+        XCTAssertTrue(badge.waitForExistence(timeout: 5))
+        attach(app, name: "hunt-4-badge")
+        badge.tap()
+        XCTAssertTrue(app.images["Photo for Test web"].waitForExistence(timeout: 5), "A badge should show its photos")
+        attach(app, name: "hunt-5-badge-photos")
+    }
+
+    // XCUIApplication.open restarts the app, so a dot tapped while it is running goes
+    // through the system with the debug link, as ios/simulate_hunt.sh does.
+    // Messages last four seconds, so watch for the text and the system's prompt together.
+    private func tapDot(_ code: String, in app: XCUIApplication, expect text: String) {
+        XCUIDevice.shared.system.open(URL(string: "warringtontalkingtrails://hunt?c=\(code)")!)
+        let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        let deadline = Date(timeIntervalSinceNow: 15)
+        while Date() < deadline {
+            if app.staticTexts[text].exists { return }
+            if open.exists { open.tap() }
+        }
+        XCTFail("Never showed: \(text)")
+    }
+
+    // A dot's link opens its hunt with the app closed, then again with the app open on
+    // another tab, and waits for a name before crediting the item.
+    func testDotLinks() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-hunt-test-data", "-welcome_seen", "YES"]
+        app.open(URL(string: "https://trails.warringtoneac.org/hunt/t/?c=AB2CD")!)
+
+        let name = app.alerts["What should we call you?"]
+        XCTAssertTrue(name.waitForExistence(timeout: 20), "A dot should open its hunt after the splash screen")
+        name.textFields.firstMatch.typeText("Sam")
+        name.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 5), "The tap should count once named")
+
+        app.buttons["Close"].tap()
+        app.tabBars.buttons["Settings"].tap()
+        tapDot("ab2cd", in: app, expect: "Already found")
+        XCTAssertTrue(app.staticTexts["1 of 2 found"].exists)
+
+        tapDot("ZZZZZ", in: app, expect: "This dot isn't part of a current hunt.")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Close should return to the open tab")
+    }
+
+    // A dot tapped during a tour opens over it, so Close returns to the tour.
+    func testDotDuringATour() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-hunt-test-data", "-welcome_seen", "YES"]
+        app.launch()
+        let tours = app.tabBars.buttons["Trail Tours"]
+        // The tabs exist behind the splash screen before they can be tapped.
+        expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: tours)
+        waitForExpectations(timeout: 20)
+        tours.tap()
+        let trail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Green Trail,'")).firstMatch
+        XCTAssertTrue(trail.waitForExistence(timeout: 15))
+        trail.tap()
+        XCTAssertTrue(app.buttons["Start Tour"].waitForExistence(timeout: 5))
+        app.buttons["Start Tour"].tap()
+        XCTAssertTrue(app.navigationBars["Green Trail Tour"].waitForExistence(timeout: 5))
+
+        tapDot("AB2CD", in: app, expect: "What should we call you?")
+        let name = app.alerts["What should we call you?"]
+        name.textFields.firstMatch.typeText("Sam")
+        name.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars["Green Trail Tour"].waitForExistence(timeout: 5), "Close should return to the tour")
+    }
+
     // Exercises the remaining top-level navigation and the long landmark detail
     // sheet, including scrolling to text below the initially visible area.
     func testAllTabsAndScrollableLandmarkDetails() throws {

@@ -11,6 +11,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.navigation
 import org.warringtontownship.parks.android.ui.about.AboutScreen
+import org.warringtontownship.parks.android.ui.hunt.HuntBadgeScreen
+import org.warringtontownship.parks.android.ui.hunt.HuntListScreen
+import org.warringtontownship.parks.android.ui.hunt.HuntScreen
+import org.warringtontownship.parks.android.ui.hunt.HuntViewModel
 import org.warringtontownship.parks.android.ui.landmarks.LandmarksScreen
 import org.warringtontownship.parks.android.ui.parkmap.ParkMapScreen
 import org.warringtontownship.parks.android.ui.parkmap.ParkMapViewModel
@@ -70,6 +74,8 @@ fun AppNavHost(
                     onTrailClick = { trailId ->
                         navController.navigate(NavRoutes.trailDetail(trailId))
                     },
+                    onHuntsClick = { navController.navigate(NavRoutes.HUNTS) },
+                    huntViewModel = hiltViewModel<HuntViewModel>(graphEntry),
                     viewModel = viewModel,
                 )
             }
@@ -112,6 +118,45 @@ fun AppNavHost(
                     startLandmarkId = backStackEntry.arguments?.getString("startLandmarkId"),
                     onBack = { navController.popBackStack() },
                     viewModel = viewModel,
+                )
+            }
+            composable(NavRoutes.HUNTS) { backStackEntry ->
+                val graphEntry = remember(backStackEntry) {
+                    navController.getBackStackEntry(NavRoutes.TRAIL_TOURS_GRAPH)
+                }
+                HuntListScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenHunt = { navController.navigate(NavRoutes.hunt(it)) { launchSingleTop = true } },
+                    onOpenBadge = { navController.navigate(NavRoutes.huntBadge(it)) { launchSingleTop = true } },
+                    viewModel = hiltViewModel<HuntViewModel>(graphEntry),
+                )
+            }
+            composable(
+                route = NavRoutes.HUNT,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { backStackEntry ->
+                val graphEntry = remember(backStackEntry) {
+                    navController.getBackStackEntry(NavRoutes.TRAIL_TOURS_GRAPH)
+                }
+                HuntScreen(
+                    huntId = backStackEntry.arguments?.getString("id") ?: "",
+                    onBack = { navController.popBackStack() },
+                    onOpenHunt = { navController.navigate(NavRoutes.hunt(it)) },
+                    onOpenBadge = { navController.navigate(NavRoutes.huntBadge(it)) { launchSingleTop = true } },
+                    viewModel = hiltViewModel<HuntViewModel>(graphEntry),
+                )
+            }
+            composable(
+                route = NavRoutes.HUNT_BADGE,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { backStackEntry ->
+                val graphEntry = remember(backStackEntry) {
+                    navController.getBackStackEntry(NavRoutes.TRAIL_TOURS_GRAPH)
+                }
+                HuntBadgeScreen(
+                    badgeId = backStackEntry.arguments?.getString("id") ?: "",
+                    onBack = { navController.popBackStack() },
+                    viewModel = hiltViewModel<HuntViewModel>(graphEntry),
                 )
             }
         }

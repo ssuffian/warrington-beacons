@@ -9,3 +9,12 @@
 -keep,allowoptimization class org.warringtontownship.parks.android.data.model.Trail { <fields>; <init>(...); }
 -keep,allowoptimization class org.warringtontownship.parks.android.data.model.TrailEndpoint { <fields>; <init>(...); }
 -keep,allowoptimization class org.warringtontownship.parks.android.data.model.TrailCoordinate { <fields>; <init>(...); }
+# Hunt data and saved hunt progress are also read and written by Gson.
+-keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntData { <fields>; <init>(...); }
+-keep,allowoptimization class org.warringtontownship.parks.android.hunt.Hunt { <fields>; <init>(...); }
+-keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntItem { <fields>; <init>(...); }
+-keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntProgress { <fields>; <init>(...); }
+-keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntBadge { <fields>; <init>(...); }
+-keep,allowoptimization class org.warringtontownship.parks.android.hunt.HuntBadgeItem { <fields>; <init>(...); }
+# The "Update available" check reads the published version index with Gson.
+-keep,allowoptimization class org.warringtontownship.parks.android.data.network.ApiVersions { <fields>; <init>(...); }

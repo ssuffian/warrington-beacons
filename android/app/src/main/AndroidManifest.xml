@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Opens scavenger hunt dots. Phones without NFC use the printed code. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <application
         android:name=".WarringtonParksApp"
@@ -22,12 +25,44 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:resizeableActivity="true"
             android:theme="@style/Theme.WarringtonParks.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Android 16 and later open web links on NFC dots with VIEW, which needs
+                 server/.well-known/assetlinks.json; earlier versions use NDEF_DISCOVERED. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="trails.warringtoneac.org" />
+                <data android:pathPrefix="/hunt/t/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="https" />
+                <data android:host="trails.warringtoneac.org" />
+                <data android:pathPrefix="/hunt/t/" />
+            </intent-filter>
         </activity>
+
+        <!-- Has Google Play services fetch the photo recognizer when the app is installed,
+             since trails have little signal. Without it, hunt photos are simply not checked. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ica" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.huntcamera"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/hunt_camera_paths" />
+        </provider>
     </application>
 </manifest>

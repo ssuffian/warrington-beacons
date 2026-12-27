@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["ZA7MADZY65.org.warringtontownship.lionspride"],
+        "components": [{"/": "/hunt/t/*"}]
+      }
+    ]
+  }
+}

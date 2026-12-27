@@ -10,7 +10,11 @@ import okhttp3.Cache
 import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import org.warringtontownship.parks.android.data.network.ApiVersionsService
+import org.warringtontownship.parks.android.data.network.HuntApiService
 import org.warringtontownship.parks.android.data.network.TrailsApiService
+import org.warringtontownship.parks.android.hunt.HuntRepository
+import org.warringtontownship.parks.android.hunt.HuntSession
+import org.warringtontownship.parks.android.hunt.HuntStore
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.io.File
@@ -63,4 +67,25 @@ object AppModule {
     @Singleton
     fun provideApiVersionsService(retrofit: Retrofit): ApiVersionsService =
         retrofit.create(ApiVersionsService::class.java)
+
+    // noBackupFilesDir keeps names, progress and photos out of cloud backups and
+    // device transfers, as the privacy policy promises.
+    @Provides
+    @Singleton
+    fun provideHuntStore(@ApplicationContext context: Context): HuntStore =
+        HuntStore(File(context.noBackupFilesDir, "hunt"))
+
+    @Provides
+    @Singleton
+    fun provideHuntSession(store: HuntStore, repository: HuntRepository): HuntSession =
+        HuntSession(store, repository::load)
+
+    @Provides
+    @Singleton
+    fun provideHuntRepository(@ApplicationContext context: Context, retrofit: Retrofit): HuntRepository =
+        HuntRepository(
+            api = retrofit.create(HuntApiService::class.java),
+            savedCopy = File(context.filesDir, "hunts.json"),
+            bundledCopy = { context.assets.open("hunts.json").bufferedReader().use { it.readText() } },
+        )
 }

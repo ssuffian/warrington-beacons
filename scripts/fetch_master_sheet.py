@@ -9,10 +9,10 @@ TABS = ("Beacons", "Locations", "Trails", "Stop Content")
 SHEET_ID = "1Pl3uBhqcJbEpxifa4ko2-RpFK4rOT44P"
 
 
-def tab_urls(sheet_id):
+def tab_urls(sheet_id, tabs=TABS):
     # Each tab has one header row. Auto-detection can absorb the first data row.
     base = f"https://docs.google.com/spreadsheets/d/{quote(sheet_id, safe='')}/gviz/tq"
-    return {tab: f"{base}?tqx=out:csv&headers=1&sheet={quote(tab)}" for tab in TABS}
+    return {tab: f"{base}?tqx=out:csv&headers=1&sheet={quote(tab)}" for tab in tabs}
 
 
 def tab_gids(sheet_id=SHEET_ID, timeout=20):

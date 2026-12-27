@@ -37,6 +37,12 @@ jobs:
             jq -e --arg api "$version" '.currentBuilds | .ios.apiVersion == $api and .android.apiVersion == $api' server/api/app-builds.json >/dev/null ||
               { echo "::error file=$schema::This change requires an app update so contact the developer to bump the data schema version."; exit 1; }
           done
+          for schema in $(git diff --name-only "$BASE_SHA" HEAD -- 'server/api/hunt/v*/schema.json'); do
+            if git cat-file -e "$BASE_SHA:$schema" 2>/dev/null; then
+              echo "::error file=$schema::Published hunt schemas cannot change. Add a new server/api/hunt/vN/ and update both apps."
+              exit 1
+            fi
+          done
           echo "No published API schema was changed."
       - name: Check mobile build API pins
         run: python3 scripts/validate_app_builds.py

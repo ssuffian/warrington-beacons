@@ -67,10 +67,10 @@
 <main>
 
 <h1>Privacy Policy</h1>
-<p class="updated">Warrington Talking Trails for iOS and Android — last updated 15 September 2026</p>
+<p class="updated">Warrington Talking Trails for iOS and Android — last updated 25 December 2026</p>
 
 <p class="lede">
-  Short version: this app has no accounts, no analytics, no advertising and no tracking.
+  Short version: this app has no accounts, no advertising and no tracking.
   The developer does not collect or receive your location. Nothing you do in the app is
   sent to us, because there is no server of ours to send it to.
 </p>
@@ -86,6 +86,10 @@
   and along the US202 to Bradford Dam trail. Small Bluetooth beacons are installed at
   points of interest; when the app detects that you are near one, it shows and announces
   information about that landmark.
+</p>
+<p>
+  Some parks also have a scavenger hunt. You choose a name for your badge, take or choose
+  photos of the things you find, and tap NFC dots or type their printed codes.
 </p>
 
 <h2>Permissions, and why each is needed</h2>
@@ -122,6 +126,20 @@
     tell it is running.
   </dd>
 
+  <dt>Camera and photos (scavenger hunt only)</dt>
+  <dd>
+    The camera is used only when you choose to take a hunt photo. If you choose an existing
+    photo instead, the app receives only that photo. Hunt photos stay on your device, and
+    their embedded location is removed. Your device may check whether a photo is likely to
+    show the item; the photo is not sent anywhere for this.
+  </dd>
+
+  <dt>NFC (scavenger hunt only)</dt>
+  <dd>
+    Lets a tap on a hunt dot open the app. A dot holds only a web address with a short
+    code. If the app is not installed, the address opens a page on our website instead.
+  </dd>
+
   <dt>Internet</dt>
   <dd>
     Used to download the trail information, landmark photos and map images described
@@ -135,8 +153,11 @@
   <li>Your settings — whether you have seen the welcome screen, whether Simplified Text is on, and, where available, whether landmark announcements are on.</li>
   <li>A cache of the downloaded trail information and landmark photos, so the app still works where there is no mobile signal.</li>
   <li>A cache of map images you have already viewed, for the same reason.</li>
+  <li>For scavenger hunts: the name you chose, your photos, which items you found and when, and your badges. These are left out of device backups.</li>
 </ul>
 <p>
+  <strong>Delete all hunt data</strong> on the Scavenger Hunt screen removes your name, photos,
+  progress and badges.
   Uninstalling the app removes all of it. You can also clear it at any time through
   the operating system's app-storage controls.
 </p>
@@ -163,12 +184,19 @@
     framework. Governed by
     <a href="https://www.apple.com/legal/privacy/data/en/apple-maps/">Apple's Maps privacy information</a>.
   </li>
+  <li>
+    <strong>Google ML Kit</strong> — checks hunt photos on the device in the Android app, through
+    Google Play services. Photos and results are not sent to Google, but Google receives
+    device and app information and performance measurements about the use of ML Kit. See
+    <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit's data disclosure</a> and
+    <a href="https://policies.google.com/privacy">Google's privacy policy</a>.
+  </li>
 </ul>
 <p>
   Requests for trail information and photographs do not include your location, beacon
   detections, or an identifier created by the app. Map providers may process device,
   network, or location information under their own privacy policies in order to deliver
-  maps. The developer does not receive that information. The app contains no analytics,
+  maps. The developer does not receive that information. The app contains no
   advertising, crash-reporting, or social-media components.
 </p>
 

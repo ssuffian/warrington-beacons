@@ -22,6 +22,9 @@ in-progress edits do not send failure emails.
 Every publish is a commit titled "Publish v5 trail data from the master Sheet"
 with a link to its run. To roll back, revert that commit on `main`.
 
+[Scavenger hunts](scavenger-hunt.md) publish in a separate job of the same workflow, to
+`server/api/hunt/v1/hunts.json`. A mistake in one never blocks the other.
+
 Only v5 is published from the Sheet. v1 to v4 are frozen: the Sheet stores
 UUIDs on each beacon, which those formats cannot represent. Apps pinned to an
 older version keep their last published data until users update to a v5 build.

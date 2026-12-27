@@ -7,6 +7,18 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		78E2263E4D9009F07A54ADF1 /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35EFE4C96F992F543DAAC16F /* CameraPicker.swift */; };
+		7DDBD98C71DFE1412E80DBC5 /* HuntBadgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9803D727BEFBA3DA972C663C /* HuntBadgeView.swift */; };
+		171194AE5DDAACE5A0702154 /* HuntView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E552DE2B14753A2558AF7 /* HuntView.swift */; };
+		EA60052C496288A8AC8B2AB2 /* HuntListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7416123B16C114B8B6F1E716 /* HuntListView.swift */; };
+		F35C46EDF472C46FB52D2D1D /* PhotoCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 341B60EB1C8AEE5748CF894A /* PhotoCheck.swift */; };
+		815554B12CD85A22529F2525 /* HuntTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B1C2350D69DC4F38D9B845 /* HuntTests.swift */; };
+		E218254D6DF5CE077F7D0C7D /* hunts.json in Resources */ = {isa = PBXBuildFile; fileRef = 33DD6F3B1C2EEA8AAE13B49E /* hunts.json */; };
+		1D8E5243B1E548725BAB54D9 /* HuntService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5280AF20AB30B3F7C1B38CF5 /* HuntService.swift */; };
+		F6C8CBE98DBD1567AA8A429A /* HuntStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90F3C150A0D679BCDE349974 /* HuntStore.swift */; };
+		038A6E45C1084466F10BCD9D /* HuntLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90C5F27BB994CFD3B773971A /* HuntLink.swift */; };
+		3431E465DC6C0F75E488EFD6 /* HuntProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66E401EF78F1FBBF81421410 /* HuntProgress.swift */; };
+		CE4556748D344B20C8EB0B81 /* HuntData.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCDEA5853B1458C98B30A99F /* HuntData.swift */; };
 		4C547D962874C9EC00028DBD /* Data.json in Resources */ = {isa = PBXBuildFile; fileRef = 4C547D952874C9EC00028DBD /* Data.json */; };
 		A11E00010000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A11E00020000000000000002 /* PrivacyInfo.xcprivacy */; };
 		7300FCA2249A80620088B619 /* BluetoothService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7300FCA1249A80620088B619 /* BluetoothService.swift */; };
@@ -84,6 +96,19 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		728341BC7D8DB2EAD4D51CC8 /* WarringtonTalkingTrails.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WarringtonTalkingTrails.entitlements; sourceTree = "<group>"; };
+		35EFE4C96F992F543DAAC16F /* CameraPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
+		9803D727BEFBA3DA972C663C /* HuntBadgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuntBadgeView.swift; sourceTree = "<group>"; };
+		A11E552DE2B14753A2558AF7 /* HuntView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuntView.swift; sourceTree = "<group>"; };
+		7416123B16C114B8B6F1E716 /* HuntListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuntListView.swift; sourceTree = "<group>"; };
+		341B60EB1C8AEE5748CF894A /* PhotoCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCheck.swift; sourceTree = "<group>"; };
+		92B1C2350D69DC4F38D9B845 /* HuntTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuntTests.swift; sourceTree = "<group>"; };
+		33DD6F3B1C2EEA8AAE13B49E /* hunts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = hunts.json; sourceTree = "<group>"; };
+		5280AF20AB30B3F7C1B38CF5 /* HuntService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuntService.swift; sourceTree = "<group>"; };
+		90F3C150A0D679BCDE349974 /* HuntStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuntStore.swift; sourceTree = "<group>"; };
+		90C5F27BB994CFD3B773971A /* HuntLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuntLink.swift; sourceTree = "<group>"; };
+		66E401EF78F1FBBF81421410 /* HuntProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuntProgress.swift; sourceTree = "<group>"; };
+		FCDEA5853B1458C98B30A99F /* HuntData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuntData.swift; sourceTree = "<group>"; };
 		4C547D952874C9EC00028DBD /* Data.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Data.json; sourceTree = "<group>"; };
 		A11E00020000000000000002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7300FCA1249A80620088B619 /* BluetoothService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothService.swift; sourceTree = "<group>"; };
@@ -178,6 +203,10 @@
 		7384E8D524572FFD00BB1765 /* Service */ = {
 			isa = PBXGroup;
 			children = (
+				341B60EB1C8AEE5748CF894A /* PhotoCheck.swift */,
+				5280AF20AB30B3F7C1B38CF5 /* HuntService.swift */,
+				90F3C150A0D679BCDE349974 /* HuntStore.swift */,
+				90C5F27BB994CFD3B773971A /* HuntLink.swift */,
 				7384E8D62457301100BB1765 /* LandmarkService.swift */,
 				734201AB2461B5ED009504FC /* BeaconScanner.swift */,
 				734201B1246593FB009504FC /* MapService.swift */,
@@ -212,6 +241,9 @@
 		7396C3C82434EA3C002BD3CC /* WarringtonTalkingTrails */ = {
 			isa = PBXGroup;
 			children = (
+				728341BC7D8DB2EAD4D51CC8 /* WarringtonTalkingTrails.entitlements */,
+				A11E552DE2B14753A2558AF7 /* HuntView.swift */,
+				7416123B16C114B8B6F1E716 /* HuntListView.swift */,
 				7396C5722437D432002BD3CC /* AboutView.swift */,
 				7396C3C92434EA3C002BD3CC /* WarringtonTalkingTrailsApp.swift */,
 				7396C3CF2434EA40002BD3CC /* Assets.xcassets */,
@@ -250,6 +282,7 @@
 		7396C3DF2434EA40002BD3CC /* WarringtonTalkingTrailsTests */ = {
 			isa = PBXGroup;
 			children = (
+				92B1C2350D69DC4F38D9B845 /* HuntTests.swift */,
 				7396C3E22434EA40002BD3CC /* Info.plist */,
 				73E253E6246AEBA700CC5361 /* MapServiceTest.swift */,
 				4C547D952874C9EC00028DBD /* Data.json */,
@@ -269,6 +302,8 @@
 		7396C53D243687C8002BD3CC /* Model */ = {
 			isa = PBXGroup;
 			children = (
+				66E401EF78F1FBBF81421410 /* HuntProgress.swift */,
+				FCDEA5853B1458C98B30A99F /* HuntData.swift */,
 				73EA752C2444A46D0018F148 /* ImageStore.swift */,
 				73EA752824449F650018F148 /* Landmark.swift */,
 				7300FCA5249C07410088B619 /* WarringtonTalkingTrailsData.swift */,
@@ -280,6 +315,7 @@
 		7396C54C2436C5A6002BD3CC /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				33DD6F3B1C2EEA8AAE13B49E /* hunts.json */,
 				8428D7852C7D274200ECF97C /* warrington-township-pa.jpg */,
 				733AF7B624B5FBF0000D5808 /* field-photo.jpg */,
 				7396C5652437B7EE002BD3CC /* info-icon.jpg */,
@@ -295,6 +331,8 @@
 		7396C56D2437BC9B002BD3CC /* Supporting Views */ = {
 			isa = PBXGroup;
 			children = (
+				35EFE4C96F992F543DAAC16F /* CameraPicker.swift */,
+				9803D727BEFBA3DA972C663C /* HuntBadgeView.swift */,
 				73CECF2B243CB54B003D6CBA /* AboutTextView.swift */,
 				73E253F4246C165600CC5361 /* ArrowRenderer.swift */,
 				7350DA81244DE0A000735E15 /* BottomSheetView.swift */,
@@ -422,6 +460,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E218254D6DF5CE077F7D0C7D /* hunts.json in Resources */,
 				A11E00010000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 				7396C5692437B7EE002BD3CC /* info-icon.jpg in Resources */,
 				7396C5612437AFA8002BD3CC /* map_icon.png in Resources */,
@@ -458,6 +497,16 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				78E2263E4D9009F07A54ADF1 /* CameraPicker.swift in Sources */,
+				7DDBD98C71DFE1412E80DBC5 /* HuntBadgeView.swift in Sources */,
+				171194AE5DDAACE5A0702154 /* HuntView.swift in Sources */,
+				EA60052C496288A8AC8B2AB2 /* HuntListView.swift in Sources */,
+				F35C46EDF472C46FB52D2D1D /* PhotoCheck.swift in Sources */,
+				1D8E5243B1E548725BAB54D9 /* HuntService.swift in Sources */,
+				F6C8CBE98DBD1567AA8A429A /* HuntStore.swift in Sources */,
+				038A6E45C1084466F10BCD9D /* HuntLink.swift in Sources */,
+				3431E465DC6C0F75E488EFD6 /* HuntProgress.swift in Sources */,
+				CE4556748D344B20C8EB0B81 /* HuntData.swift in Sources */,
 				7396C5452436C277002BD3CC /* MainView.swift in Sources */,
 				73EA752A24449F650018F148 /* Landmark.swift in Sources */,
 				7300FCA6249C07410088B619 /* WarringtonTalkingTrailsData.swift in Sources */,
@@ -508,6 +557,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				815554B12CD85A22529F2525 /* HuntTests.swift in Sources */,
 				73E253E7246AEBA700CC5361 /* MapServiceTest.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -674,6 +724,7 @@
 				DEVELOPMENT_TEAM = ZA7MADZY65;
 				DEVELOPMENT_ASSET_PATHS = "\"WarringtonTalkingTrails/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
+				CODE_SIGN_ENTITLEMENTS = WarringtonTalkingTrails/WarringtonTalkingTrails.entitlements;
 				INFOPLIST_FILE = WarringtonTalkingTrails/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Warrington Talking Trails";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
@@ -699,6 +750,7 @@
 				DEVELOPMENT_TEAM = ZA7MADZY65;
 				DEVELOPMENT_ASSET_PATHS = "\"WarringtonTalkingTrails/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
+				CODE_SIGN_ENTITLEMENTS = WarringtonTalkingTrails/WarringtonTalkingTrails.entitlements;
 				INFOPLIST_FILE = WarringtonTalkingTrails/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Warrington Talking Trails";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
