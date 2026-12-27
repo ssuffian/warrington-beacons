@@ -69,7 +69,7 @@ class HuntStore(private val root: File) {
     @Suppress("SENSELESS_COMPARISON")
     private fun read(): HuntProgress = try {
         Gson().fromJson(progressFile.readText(), HuntProgress::class.java)?.takeIf { saved ->
-            saved.name != null && saved.completed != null && saved.completed.values.all { it != null } &&
+            saved.completed != null && saved.completed.values.all { it != null } &&
                 saved.badges != null && saved.badges.all {
                     it != null && it.id != null && it.name != null && it.location != null && it.parkName != null &&
                         it.earnedAt != null && it.items != null && it.items.all { item ->

@@ -29,6 +29,9 @@ struct SettingsView: View {
                 }
 
                 Section("About") {
+                    NavigationLink("About Warrington Talking Trails") {
+                        AboutView().navigationBarTitle("About", displayMode: .inline)
+                    }
                     Text(buildDescription)
                         .font(.footnote)
                         .foregroundStyle(.secondary)

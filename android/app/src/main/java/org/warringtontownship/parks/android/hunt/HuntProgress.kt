@@ -18,11 +18,12 @@ data class HuntBadgeItem(val id: String, val title: String, val isPhoto: Boolean
 
 /** Everything a visitor has done, kept only on this phone. Dates are ISO-8601. */
 data class HuntProgress(
-    val name: String = "",
     /** Hunt progress key -> item id -> when it was found. */
     val completed: Map<String, Map<String, String>> = emptyMap(),
     val badges: List<HuntBadge> = emptyList(),
 ) {
+    val isEmpty: Boolean get() = badges.isEmpty() && completed.values.all { it.isEmpty() }
+
     fun isFound(hunt: Hunt, itemId: String): Boolean = completed[hunt.progressKey]?.containsKey(itemId) == true
 
     fun foundCount(hunt: Hunt): Int = hunt.items.count { isFound(hunt, it.id) }

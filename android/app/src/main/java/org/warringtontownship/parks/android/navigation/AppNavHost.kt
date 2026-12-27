@@ -74,8 +74,6 @@ fun AppNavHost(
                     onTrailClick = { trailId ->
                         navController.navigate(NavRoutes.trailDetail(trailId))
                     },
-                    onHuntsClick = { navController.navigate(NavRoutes.HUNTS) },
-                    huntViewModel = hiltViewModel<HuntViewModel>(graphEntry),
                     viewModel = viewModel,
                 )
             }
@@ -120,12 +118,18 @@ fun AppNavHost(
                     viewModel = viewModel,
                 )
             }
+        }
+
+        // Hunt tab
+        navigation(
+            startDestination = NavRoutes.HUNTS,
+            route = NavRoutes.HUNTS_GRAPH,
+        ) {
             composable(NavRoutes.HUNTS) { backStackEntry ->
                 val graphEntry = remember(backStackEntry) {
-                    navController.getBackStackEntry(NavRoutes.TRAIL_TOURS_GRAPH)
+                    navController.getBackStackEntry(NavRoutes.HUNTS_GRAPH)
                 }
                 HuntListScreen(
-                    onBack = { navController.popBackStack() },
                     onOpenHunt = { navController.navigate(NavRoutes.hunt(it)) { launchSingleTop = true } },
                     onOpenBadge = { navController.navigate(NavRoutes.huntBadge(it)) { launchSingleTop = true } },
                     viewModel = hiltViewModel<HuntViewModel>(graphEntry),
@@ -136,7 +140,7 @@ fun AppNavHost(
                 arguments = listOf(navArgument("id") { type = NavType.StringType }),
             ) { backStackEntry ->
                 val graphEntry = remember(backStackEntry) {
-                    navController.getBackStackEntry(NavRoutes.TRAIL_TOURS_GRAPH)
+                    navController.getBackStackEntry(NavRoutes.HUNTS_GRAPH)
                 }
                 HuntScreen(
                     huntId = backStackEntry.arguments?.getString("id") ?: "",
@@ -151,7 +155,7 @@ fun AppNavHost(
                 arguments = listOf(navArgument("id") { type = NavType.StringType }),
             ) { backStackEntry ->
                 val graphEntry = remember(backStackEntry) {
-                    navController.getBackStackEntry(NavRoutes.TRAIL_TOURS_GRAPH)
+                    navController.getBackStackEntry(NavRoutes.HUNTS_GRAPH)
                 }
                 HuntBadgeScreen(
                     badgeId = backStackEntry.arguments?.getString("id") ?: "",
@@ -161,23 +165,16 @@ fun AppNavHost(
             }
         }
 
-        // About tab
-        navigation(
-            startDestination = NavRoutes.ABOUT,
-            route = NavRoutes.ABOUT_GRAPH,
-        ) {
-            composable(NavRoutes.ABOUT) {
-                AboutScreen()
-            }
-        }
-
         // Settings tab
         navigation(
             startDestination = NavRoutes.SETTINGS,
             route = NavRoutes.SETTINGS_GRAPH,
         ) {
             composable(NavRoutes.SETTINGS) {
-                SettingsScreen()
+                SettingsScreen(onAboutClick = { navController.navigate(NavRoutes.ABOUT) { launchSingleTop = true } })
+            }
+            composable(NavRoutes.ABOUT) {
+                AboutScreen(onBack = { navController.popBackStack() })
             }
         }
     }

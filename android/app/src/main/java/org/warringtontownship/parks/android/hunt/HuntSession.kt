@@ -1,8 +1,10 @@
 package org.warringtontownship.parks.android.hunt
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -11,9 +13,6 @@ import java.time.Instant
 sealed interface RedeemResult {
     data class Found(val hunt: Hunt, val item: HuntItem) : RedeemResult
     data class AlreadyFound(val hunt: Hunt, val item: HuntItem) : RedeemResult
-
-    /** Kept until [HuntSession.setName] succeeds, then credited. */
-    data class NeedsName(val hunt: Hunt, val item: HuntItem) : RedeemResult
     data object Unknown : RedeemResult
     data object NotSaved : RedeemResult
 
@@ -39,7 +38,11 @@ class HuntSession(
     private val _message = MutableStateFlow<String?>(null)
     /** A short result for whichever hunt screen is showing. */
     val message: StateFlow<String?> = _message.asStateFlow()
-    private var awaitingName: Pair<Hunt, HuntItem>? = null
+
+    /** Whether to offer the Hunt tab: a hunt is live, or something is saved here to see or delete. */
+    val showTab: Flow<Boolean> = combine(_data, store.progress) { data, progress ->
+        data?.hunts.orEmpty().any { !it.isPreview } || !progress.isEmpty
+    }
 
     suspend fun load(): HuntData = _data.value ?: loading.withLock { _data.value ?: reload() }
 
@@ -93,29 +96,8 @@ class HuntSession(
         if ((match == null || match.first.isPreview) && !online) return RedeemResult.Offline
         if (match == null) return RedeemResult.Unknown
         val (hunt, item) = match
-        if (store.progress.value.name.isEmpty()) {
-            awaitingName = match
-            return RedeemResult.NeedsName(hunt, item)
-        }
         if (store.progress.value.isFound(hunt, item.id)) return RedeemResult.AlreadyFound(hunt, item)
         return if (complete(hunt, item.id)) RedeemResult.Found(hunt, item) else RedeemResult.NotSaved
-    }
-
-    /** False if the name is not 1 to [MAX_NAME] characters, or cannot be saved. */
-    fun setName(input: String): Boolean {
-        val name = input.trim()
-        if (name.isEmpty() || name.length > MAX_NAME) return false
-        val waiting = awaitingName
-        val saved = store.update { progress ->
-            val named = progress.copy(name = name)
-            waiting?.let { (hunt, item) -> named.found(hunt, item.id) } ?: named
-        }
-        if (saved) awaitingName = null
-        return saved
-    }
-
-    fun cancelName() {
-        awaitingName = null
     }
 
     /** Takes an id rather than a [Hunt]: Android may restart the app while the camera is open. */
@@ -149,9 +131,5 @@ class HuntSession(
         val now = Instant.now()
         return _data.value?.hunts.orEmpty().filter { it.progressKey == hunt.progressKey }
             .fold(complete(hunt, itemId, now)) { progress, other -> progress.refreshBadge(other, now) }
-    }
-
-    companion object {
-        const val MAX_NAME = 40
     }
 }

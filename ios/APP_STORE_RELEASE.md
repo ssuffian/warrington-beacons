@@ -89,7 +89,8 @@ URLs:
 > landmark. Location and beacon observations are processed on-device and are
 > not sent to the developer. The app has no login or purchases. In the scavenger
 > hunt, the camera and photo picker are used only for photos the visitor keeps on
-> their own phone. NFC dots can be tried without hardware: tap Enter code.
+> their own phone. NFC dots can be tried without hardware: open a park in the Hunt
+> tab and tap "Dot not scanning? Type its code."
 
 ## Submission checklist
 

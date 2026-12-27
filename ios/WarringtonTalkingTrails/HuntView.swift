@@ -12,9 +12,6 @@ struct HuntView: View {
     let huntId: String
 
     @Environment(HuntService.self) private var hunts
-    @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var askingName = false
     @State private var enteringCode = false
     @State private var startingOver = false
     @State private var cameraItem: HuntItem?
@@ -36,16 +33,27 @@ struct HuntView: View {
             if let hunt {
                 if !hunt.isPreview, let badge = progress.badges.first(where: { $0.id == hunt.id }) {
                     NavigationLink(value: HuntRoute.badge(badge.id)) {
-                        HuntBadgeView(badge: badge, name: progress.name, showsHint: true)
+                        HuntBadgeView(badge: badge, showsHint: true)
                     }
                 }
-                Section {
-                    ForEach(hunt.items) { item in row(hunt, item) }
-                } header: {
-                    Text("\(hunt.isPreview ? "Preview: " : "")\(progress.foundCount(hunt)) of \(hunt.items.count) found")
-                        .font(.title3.bold())
-                        .foregroundStyle(.primary)
-                        .textCase(nil)
+                Text("\(hunt.isPreview ? "Preview: " : "")\(progress.foundCount(hunt)) of \(hunt.items.count) found")
+                    .font(.title3.bold())
+                    .accessibilityAddTraits(.isHeader)
+                let photos = hunt.items.filter(\.isPhoto)
+                if !photos.isEmpty {
+                    Section("Take a photo") {
+                        ForEach(photos) { item in row(hunt, item) }
+                    }
+                }
+                let dots = hunt.items.filter { !$0.isPhoto }
+                if !dots.isEmpty {
+                    Section("Find the dot") {
+                        Text("Hold your phone against the dot at each spot. If a notification appears, tap it.")
+                        ForEach(dots) { item in row(hunt, item) }
+                        if dots.contains(where: { !progress.isFound(hunt, itemId: $0.id) }) {
+                            Button("Dot not scanning? Type its code.") { enteringCode = true }
+                        }
+                    }
                 }
                 Button("Start over") { startingOver = true }
                     .disabled(progress.foundCount(hunt) == 0)
@@ -60,23 +68,8 @@ struct HuntView: View {
         .task {
             await hunts.load()
             hunts.opened(huntId)
-            askingName = progress.name.isEmpty && hunt != nil
         }
-        .onChange(of: progress.name) { _, name in if name.isEmpty { dismiss() } }
         .navigationDestination(item: $opened) { HuntView(huntId: $0) }
-        .alert("What should we call you?", isPresented: $askingName) {
-            TextField("Name", text: $name)
-            Button("Save") {
-                hunts.saveName(name)
-                if progress.name.isEmpty { dismiss() }
-            }
-            Button("Cancel", role: .cancel) {
-                hunts.cancelName()
-                dismiss()
-            }
-        } message: {
-            Text("Your name goes on your badge and stays on this phone.")
-        }
         .codeAlert(isPresented: $enteringCode) { if $0 != huntId { opened = $0 } }
         .confirmationDialog("Start over?", isPresented: $startingOver, titleVisibility: .visible) {
             Button("Start over", role: .destructive) {
@@ -159,9 +152,6 @@ struct HuntView: View {
                         if !hunts.removePhoto(hunt, itemId: item.id) { hunts.message = "We couldn't save that. Please try again." }
                     }
                 }
-            } else if !found {
-                Text("Hold your phone against the dot. If a notification appears, tap it.")
-                Button("Enter code") { enteringCode = true }
             }
         }
         .buttonStyle(.bordered)

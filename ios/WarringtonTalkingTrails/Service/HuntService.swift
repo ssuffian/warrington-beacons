@@ -10,8 +10,6 @@ import Observation
 enum HuntRedeemResult: Equatable {
     case found(Hunt, HuntItem)
     case alreadyFound(Hunt, HuntItem)
-    /// Kept until `setName` succeeds, then credited.
-    case needsName(Hunt, HuntItem)
     case unknown
     case notSaved
     /// Only an older copy of the hunts was available, and it cannot tell whether this dot counts.
@@ -19,7 +17,7 @@ enum HuntRedeemResult: Equatable {
 
     var hunt: Hunt? {
         switch self {
-        case .found(let hunt, _), .alreadyFound(let hunt, _), .needsName(let hunt, _): return hunt
+        case .found(let hunt, _), .alreadyFound(let hunt, _): return hunt
         case .unknown, .notSaved, .offline: return nil
         }
     }
@@ -28,7 +26,6 @@ enum HuntRedeemResult: Equatable {
         switch self {
         case .found(_, let item): return "Found: \(item.title)"
         case .alreadyFound: return "Already found"
-        case .needsName: return nil
         case .unknown: return "This dot isn't part of a current hunt."
         case .notSaved: return "We couldn't save that. Please try again."
         case .offline: return "Connect to the internet, then try this dot again."
@@ -40,8 +37,6 @@ enum HuntRedeemResult: Equatable {
 @MainActor
 @Observable
 final class HuntService {
-    static let maxName = 40
-
     let store: HuntStore
     private(set) var data: HuntData?
     /// A tapped dot's link, held while the splash or welcome screen shows or hunts load.
@@ -56,7 +51,6 @@ final class HuntService {
     /// Whether the last load reached the network.
     @ObservationIgnored private var online = false
     @ObservationIgnored private var loads = 0
-    @ObservationIgnored private var awaitingName: (Hunt, HuntItem)?
 
     init(store: HuntStore, savedCopy: URL, bundledCopy: @escaping () throws -> Data,
          fetch: @escaping () async throws -> Data) {
@@ -67,6 +61,9 @@ final class HuntService {
     }
 
     var activeHunts: [Hunt] { data?.hunts.filter { !$0.isPreview } ?? [] }
+
+    /// Whether to offer the Hunt tab: a hunt is live, or something is saved here to see or delete.
+    var showsTab: Bool { !activeHunts.isEmpty || !store.progress.isEmpty }
 
     func hunt(id: String) -> Hunt? { data?.hunts.first { $0.id == id } }
 
@@ -132,28 +129,9 @@ final class HuntService {
         // Crediting a preview from an old copy would lose a visitor's find once the hunt is live.
         if match?.0.isPreview != false, !online { return .offline }
         guard let (hunt, item) = match else { return .unknown }
-        if store.progress.name.isEmpty {
-            awaitingName = (hunt, item)
-            return .needsName(hunt, item)
-        }
         if store.progress.isFound(hunt, itemId: item.id) { return .alreadyFound(hunt, item) }
         return complete(hunt, item.id) ? .found(hunt, item) : .notSaved
     }
-
-    /// False if the name is not 1 to 40 characters, or cannot be saved.
-    func setName(_ input: String) -> Bool {
-        let name = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= Self.maxName else { return false }
-        let waiting = awaitingName
-        let saved = store.update { progress in
-            progress.name = name
-            if let (hunt, item) = waiting { found(hunt, item.id, in: &progress) }
-        }
-        if saved { awaitingName = nil }
-        return saved
-    }
-
-    func cancelName() { awaitingName = nil }
 
     func savePhoto(_ hunt: Hunt, itemId: String, jpeg: Data) -> Bool {
         store.savePhoto(hunt, itemId: itemId, jpeg: jpeg) && complete(hunt, itemId)

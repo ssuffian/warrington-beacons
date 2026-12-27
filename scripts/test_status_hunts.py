@@ -57,6 +57,8 @@ class StatusHuntsTest(unittest.TestCase):
         self.assertEqual(result['hunts']['errors'][0], {'message': 'Invalid code: bad', 'source': 'Hunt Dots row 2'})
 
     def test_missing_tabs_are_not_an_error(self):
+        # Missing tabs are an error once a hunt is live, so start from none published.
+        (self.root/'server/api/hunt/v1/hunts.json').write_text('{"hunts": []}')
         for tab in HUNT_TABS:
             (self.sheet/f'{tab}.csv').write_text('"topic","guidance"\n"Start here","x"\n')
         hunts = self.result()[1]['hunts']

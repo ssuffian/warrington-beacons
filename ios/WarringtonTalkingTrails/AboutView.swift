@@ -25,8 +25,6 @@ struct AboutView: View {
                     endPoint: .bottom
                 )
                 VStack(alignment: .center, spacing: 4) {
-                    Text("About")
-                        .font(.title2.weight(.semibold))
                     Text("Warrington Talking Trails")
                         .font(.largeTitle.weight(.bold))
                         .multilineTextAlignment(.center)

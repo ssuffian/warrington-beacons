@@ -32,7 +32,6 @@ private const val NOT_SAVED = "We couldn't save that. Please try again."
 fun RedeemResult.message(): String? = when (this) {
     is RedeemResult.Found -> "Found: ${item.title}"
     is RedeemResult.AlreadyFound -> "Already found"
-    is RedeemResult.NeedsName -> null
     RedeemResult.Unknown -> "This dot isn't part of a current hunt."
     RedeemResult.NotSaved -> NOT_SAVED
     RedeemResult.Offline -> "Connect to the internet, then try this dot again."
@@ -63,10 +62,6 @@ class HuntViewModel @Inject constructor(
     fun messageShown() = session.messageShown()
 
     fun opened(huntId: String) = session.opened(huntId)
-
-    fun setName(name: String): Boolean = session.setName(name)
-
-    fun cancelName() = session.cancelName()
 
     fun redeem(input: String, onResult: (RedeemResult) -> Unit) {
         viewModelScope.launch { onResult(session.redeem(input)) }
