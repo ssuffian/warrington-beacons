@@ -94,14 +94,16 @@ struct MainView: View {
                                 self.userData.forceStartTour = false
                             }
                         
-                        AboutView()
-                            .tabItem {
-                                VStack {
-                                    Image(systemName: "info.circle")
+                        if hunts.showsTab {
+                            HuntTabView()
+                                .tabItem {
+                                    VStack {
+                                        Image(systemName: "rosette")
+                                    }
+                                    Text("Hunt").modifier(TabLabelStyle())
                                 }
-                                Text("About").modifier(TabLabelStyle())
-                            }
-                            .tag(2)
+                                .tag(2)
+                        }
                         
                         SettingsView().environment(self.userData)
                             .tabItem {

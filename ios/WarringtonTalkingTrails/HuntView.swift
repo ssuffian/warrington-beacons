@@ -4,6 +4,7 @@
 //
 
 import AVFoundation
+import CoreLocation
 import PhotosUI
 import SwiftUI
 
@@ -12,9 +13,6 @@ struct HuntView: View {
     let huntId: String
 
     @Environment(HuntService.self) private var hunts
-    @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var askingName = false
     @State private var enteringCode = false
     @State private var startingOver = false
     @State private var cameraItem: HuntItem?
@@ -23,7 +21,8 @@ struct HuntView: View {
     @State private var pickerItem: HuntItem?
     @State private var showPicker = false
     @State private var picked: PhotosPickerItem?
-    @State private var unsure: (item: HuntItem, jpeg: Data)?
+    @State private var unsure: (item: HuntItem, question: String, jpeg: Data)?
+    @State private var phone = PhoneLocation()
     /// Changes when a photo does, since a retaken photo keeps its file name.
     @State private var photoVersion = 0
     @State private var opened: String?
@@ -36,16 +35,27 @@ struct HuntView: View {
             if let hunt {
                 if !hunt.isPreview, let badge = progress.badges.first(where: { $0.id == hunt.id }) {
                     NavigationLink(value: HuntRoute.badge(badge.id)) {
-                        HuntBadgeView(badge: badge, name: progress.name, showsHint: true)
+                        HuntBadgeView(badge: badge, showsHint: true)
                     }
                 }
-                Section {
-                    ForEach(hunt.items) { item in row(hunt, item) }
-                } header: {
-                    Text("\(hunt.isPreview ? "Preview: " : "")\(progress.foundCount(hunt)) of \(hunt.items.count) found")
-                        .font(.title3.bold())
-                        .foregroundStyle(.primary)
-                        .textCase(nil)
+                Text("\(hunt.isPreview ? "Preview: " : "")\(progress.foundCount(hunt)) of \(hunt.items.count) found")
+                    .font(.title3.bold())
+                    .accessibilityAddTraits(.isHeader)
+                let photos = hunt.items.filter(\.isPhoto)
+                if !photos.isEmpty {
+                    Section("Take a photo") {
+                        ForEach(photos) { item in row(hunt, item) }
+                    }
+                }
+                let dots = hunt.items.filter { !$0.isPhoto }
+                if !dots.isEmpty {
+                    Section("Find the dot") {
+                        Text("Hold your phone against the dot at each spot. If a notification appears, tap it.")
+                        ForEach(dots) { item in row(hunt, item) }
+                        if dots.contains(where: { !progress.isFound(hunt, itemId: $0.id) }) {
+                            Button("Dot not scanning? Type its code.") { enteringCode = true }
+                        }
+                    }
                 }
                 Button("Start over") { startingOver = true }
                     .disabled(progress.foundCount(hunt) == 0)
@@ -60,24 +70,9 @@ struct HuntView: View {
         .task {
             await hunts.load()
             hunts.opened(huntId)
-            askingName = progress.name.isEmpty && hunt != nil
         }
-        .onChange(of: progress.name) { _, name in if name.isEmpty { dismiss() } }
         .navigationDestination(item: $opened) { HuntView(huntId: $0) }
-        .alert("What should we call you?", isPresented: $askingName) {
-            TextField("Name", text: $name)
-            Button("Save") {
-                hunts.saveName(name)
-                if progress.name.isEmpty { dismiss() }
-            }
-            Button("Cancel", role: .cancel) {
-                hunts.cancelName()
-                dismiss()
-            }
-        } message: {
-            Text("Your name goes on your badge and stays on this phone.")
-        }
-        .codeAlert(isPresented: $enteringCode) { if $0 != huntId { opened = $0 } }
+        .codeAlert(isPresented: $enteringCode, huntId: huntId) { if $0 != huntId { opened = $0 } }
         .confirmationDialog("Start over?", isPresented: $startingOver, titleVisibility: .visible) {
             Button("Start over", role: .destructive) {
                 if let hunt, !hunts.startOver(hunt) { hunts.message = "We couldn't save that. Please try again." }
@@ -89,7 +84,7 @@ struct HuntView: View {
             Button("Use photo") { save(photo.item, photo.jpeg) }
             Button("Try again", role: .cancel) {}
         } message: { photo in
-            Text("We're not sure it shows this item: \(photo.item.title). You can use it anyway.")
+            Text(photo.question)
         }
         .alert("Camera access is off", isPresented: $cameraDenied) {
             Button("Open Settings") {
@@ -101,9 +96,10 @@ struct HuntView: View {
         }
         // Waits for the camera to close, since iOS can drop an alert shown before then.
         .fullScreenCover(item: $cameraItem, onDismiss: {
+            let here = phone.stop()
             guard let photo = cameraPhoto else { return }
             cameraPhoto = nil
-            Task { await check(photo.image, for: photo.item) }
+            Task { await check(photo.image, for: photo.item, takenAt: here) }
         }) { item in
             CameraPicker { image in
                 if let image { cameraPhoto = (item, image) }
@@ -120,7 +116,8 @@ struct HuntView: View {
                     hunts.message = photoFailed
                     return
                 }
-                await check(image, for: item)
+                // It may be from an earlier visit, so where the phone is now says nothing.
+                await check(image, for: item, takenAt: nil)
             }
         }
     }
@@ -159,9 +156,6 @@ struct HuntView: View {
                         if !hunts.removePhoto(hunt, itemId: item.id) { hunts.message = "We couldn't save that. Please try again." }
                     }
                 }
-            } else if !found {
-                Text("Hold your phone against the dot. If a notification appears, tap it.")
-                Button("Enter code") { enteringCode = true }
             }
         }
         .buttonStyle(.bordered)
@@ -171,18 +165,24 @@ struct HuntView: View {
     private func openCamera(_ item: HuntItem) {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .denied, .restricted: cameraDenied = true
-        default: cameraItem = item
+        default:
+            phone.start()
+            cameraItem = item
         }
     }
 
-    private func check(_ image: UIImage, for item: HuntItem) async {
+    private func check(_ image: UIImage, for item: HuntItem, takenAt here: CLLocation?) async {
         guard let jpeg = await Task.detached(operation: { image.huntJPEG() }).value else {
             hunts.message = photoFailed
             return
         }
         let labels = PhotoCheck.canCheck(item.lookFor) ? await PhotoCheck.labels(in: jpeg) : nil
-        if PhotoCheck.isUnsure(item.lookFor, found: labels) {
-            unsure = (item, jpeg)
+        let away = here.flatMap { here in
+            hunt.flatMap { ParkCheck.isAway(park: landmarkService.getPoints(at: $0.location), from: here) ? $0.name : nil }
+        }
+        if let question = PhotoCheck.question(itemTitle: item.title, unlikely: PhotoCheck.isUnsure(item.lookFor, found: labels),
+                                              awayFrom: away) {
+            unsure = (item, question, jpeg)
         } else {
             save(item, jpeg)
         }

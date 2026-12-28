@@ -3,9 +3,9 @@ package org.warringtontownship.parks.android.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Hiking
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class BottomNavItem(
@@ -31,10 +31,11 @@ sealed class BottomNavItem(
         graphRoute = NavRoutes.TRAIL_TOURS_GRAPH,
     )
 
-    data object About : BottomNavItem(
-        label = "About",
-        icon = Icons.Default.Info,
-        graphRoute = NavRoutes.ABOUT_GRAPH,
+    /** Offered only while [org.warringtontownship.parks.android.hunt.HuntSession.showTab] says so. */
+    data object Hunt : BottomNavItem(
+        label = "Hunt",
+        icon = Icons.Default.WorkspacePremium,
+        graphRoute = NavRoutes.HUNTS_GRAPH,
     )
 
     data object Settings : BottomNavItem(
@@ -44,6 +45,6 @@ sealed class BottomNavItem(
     )
 
     companion object {
-        val items = listOf(ParkMap, Landmarks, TrailTours, About, Settings)
+        val items = listOf(ParkMap, Landmarks, TrailTours, Hunt, Settings)
     }
 }

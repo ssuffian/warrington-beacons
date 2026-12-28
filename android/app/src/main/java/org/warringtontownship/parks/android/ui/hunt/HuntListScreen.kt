@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -35,21 +34,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.warringtontownship.parks.android.hunt.RedeemResult
 
-private enum class ListDialog { NAME, CODE, DELETE }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HuntTopBar(title: String, onBack: () -> Unit) {
+fun HuntTopBar(title: String, onBack: (() -> Unit)? = null) {
     TopAppBar(
         title = { Text(title) },
         navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -57,6 +57,16 @@ fun HuntTopBar(title: String, onBack: () -> Unit) {
             titleContentColor = MaterialTheme.colorScheme.onPrimary,
             navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
+    )
+}
+
+@Composable
+fun HuntSectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() },
     )
 }
 
@@ -84,7 +94,6 @@ fun rememberHuntMessages(viewModel: HuntViewModel): SnackbarHostState {
 
 @Composable
 fun HuntListScreen(
-    onBack: () -> Unit,
     onOpenHunt: (String) -> Unit,
     onOpenBadge: (String) -> Unit,
     viewModel: HuntViewModel,
@@ -92,11 +101,11 @@ fun HuntListScreen(
     val data by viewModel.data.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val messages = rememberHuntMessages(viewModel)
-    var dialog by rememberSaveable { mutableStateOf<ListDialog?>(null) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     val hunts = data?.hunts.orEmpty().filterNot { it.isPreview }
 
     Scaffold(
-        topBar = { HuntTopBar("Scavenger Hunt", onBack) },
+        topBar = { HuntTopBar("Scavenger Hunt") },
         snackbarHost = { SnackbarHost(messages) },
     ) { padding ->
         LazyColumn(
@@ -107,13 +116,10 @@ fun HuntListScreen(
         ) {
             item {
                 Text(
-                    text = "Find all the items in a hunt to earn its badge.",
+                    text = "Find everything at a park to earn its badge.",
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
-            }
-            items(progress.badges, key = { "badge-${it.id}" }) {
-                HuntBadgeCard(it, progress.name, onOpen = { onOpenBadge(it.id) })
             }
             if (data == null) item { HuntsLoading() }
             if (data != null && hunts.isEmpty()) {
@@ -131,25 +137,20 @@ fun HuntListScreen(
                         Text(hunt.name, style = MaterialTheme.typography.titleLarge)
                         Text(hunt.badge, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "${progress.foundCount(hunt)} of ${hunt.items.size}",
+                            "${progress.foundCount(hunt)} of ${hunt.items.size} found",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
             }
-            item {
-                OutlinedButton(
-                    onClick = { dialog = ListDialog.CODE },
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                ) { Text("Enter code") }
+            if (progress.badges.isNotEmpty()) item { HuntSectionTitle("Your badges") }
+            items(progress.badges, key = { "badge-${it.id}" }) {
+                HuntBadgeCard(it, onOpen = { onOpenBadge(it.id) })
             }
-            if (progress.name.isNotEmpty()) {
+            if (!progress.isEmpty) {
                 item {
-                    TextButton(onClick = { dialog = ListDialog.NAME }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Change name (${progress.name})")
-                    }
-                    TextButton(onClick = { dialog = ListDialog.DELETE }, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
                         Text("Delete all hunt data", color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -157,31 +158,19 @@ fun HuntListScreen(
         }
     }
 
-    when (dialog) {
-        ListDialog.NAME -> NameDialog(progress.name, onSave = {
-            if (viewModel.setName(it)) dialog = null
-        }, onDismiss = { dialog = null })
-        ListDialog.CODE -> CodeDialog(onEnter = { code ->
-            dialog = null
-            viewModel.redeem(code) { result ->
-                result.message()?.let(viewModel::show)
-                result.huntId()?.let(onOpenHunt)
-            }
-        }, onDismiss = { dialog = null })
-        ListDialog.DELETE -> ConfirmDialog(
+    if (deleting) {
+        ConfirmDialog(
             title = "Delete all hunt data?",
-            text = "This deletes your name, photos, progress and badges from this phone. It can't be undone.",
+            text = "This deletes your photos, progress and badges from this phone. It can't be undone.",
             confirm = "Delete",
             onConfirm = viewModel::deleteEverything,
-            onDismiss = { dialog = null },
+            onDismiss = { deleting = false },
         )
-        null -> Unit
     }
 }
 
 fun RedeemResult.huntId(): String? = when (this) {
     is RedeemResult.Found -> hunt.id
     is RedeemResult.AlreadyFound -> hunt.id
-    is RedeemResult.NeedsName -> hunt.id
-    RedeemResult.Unknown, RedeemResult.NotSaved, RedeemResult.Offline -> null
+    is RedeemResult.OtherHunt, RedeemResult.Unknown, RedeemResult.NotSaved, RedeemResult.Offline -> null
 }

@@ -84,6 +84,11 @@ class TrailRepository @Inject constructor(
             location to getLandmarks().filter { it.location == location.id }
         }
 
+    /** Every mapped place and trail point at a location. */
+    fun getPointsAt(locationId: String): List<Coordinates> =
+        getLandmarks().filter { it.location == locationId }.map { it.coordinates } +
+            getTrails().filter { it.location == locationId }.flatMap { getBoundsForTrail(it.id) }
+
     fun imageUrlFor(landmark: Landmark): String = IMAGE_BASE_URL + landmark.imagePath
 
     fun getCombinedBounds(): List<Coordinates> =

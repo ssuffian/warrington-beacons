@@ -36,7 +36,7 @@ fun badgeDate(earnedAt: String): String = try {
 }
 
 @Composable
-fun HuntBadgeCard(badge: HuntBadge, name: String, modifier: Modifier = Modifier, onOpen: (() -> Unit)? = null) {
+fun HuntBadgeCard(badge: HuntBadge, modifier: Modifier = Modifier, onOpen: (() -> Unit)? = null) {
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -58,7 +58,6 @@ fun HuntBadgeCard(badge: HuntBadge, name: String, modifier: Modifier = Modifier,
             )
             listOf(
                 badge.name to MaterialTheme.typography.titleLarge,
-                name to MaterialTheme.typography.headlineSmall,
                 badge.parkName to MaterialTheme.typography.titleMedium,
                 badgeDate(badge.earnedAt) to MaterialTheme.typography.bodyMedium,
             ).forEach { (text, style) ->

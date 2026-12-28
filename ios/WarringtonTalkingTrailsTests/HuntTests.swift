@@ -6,6 +6,7 @@
 //  both apps must follow identical hunt rules.
 //
 
+import CoreLocation
 import XCTest
 @testable import WarringtonTalkingTrails
 
@@ -148,11 +149,10 @@ final class HuntStoreTests: XCTestCase {
 
     func testProgressAndPhotosSurviveARestartWithoutBackup() throws {
         let store = HuntStore(root: root)
-        XCTAssertTrue(store.update { $0.name = "Sam"; $0.complete(hunt(), itemId: "i1", now: day1) })
+        XCTAssertTrue(store.update { $0.complete(hunt(), itemId: "i1", now: day1) })
         XCTAssertTrue(store.savePhoto(hunt(), itemId: "i1", jpeg: Data([1, 2])))
         let reopened = HuntStore(root: root)
         XCTAssertEqual(reopened.progress, store.progress)
-        XCTAssertEqual(reopened.progress.name, "Sam")
         XCTAssertEqual(try reopened.photoURL(hunt(), itemId: "i1").map { try Data(contentsOf: $0) }, Data([1, 2]))
         XCTAssertEqual(try root.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
     }
@@ -170,7 +170,7 @@ final class HuntStoreTests: XCTestCase {
         let store = HuntStore(root: root)
         XCTAssertFalse(store.savePhoto(hunt(), itemId: "i1", jpeg: Data([1])))
         XCTAssertNil(store.photoURL(hunt(), itemId: "i1"))
-        XCTAssertFalse(store.update { $0.name = "Sam" })
+        XCTAssertFalse(store.update { $0.complete(hunt(), itemId: "i1", now: day1) })
         XCTAssertEqual(store.progress, HuntProgress())
     }
 
@@ -216,11 +216,11 @@ final class HuntStoreTests: XCTestCase {
         store.deletePhotos(hunt("a"))
         XCTAssertNil(store.photoURL(hunt("a"), itemId: "i2"))
         XCTAssertNotNil(store.photoURL(hunt("b"), itemId: "i1"))
-        store.update { $0.name = "Sam" }
+        store.update { $0.complete(hunt("a"), itemId: "i1", now: day1) }
         store.deleteAll()
         XCTAssertEqual(store.progress, HuntProgress())
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
-        XCTAssertTrue(store.update { $0.name = "Again" })
+        XCTAssertTrue(store.update { $0.complete(hunt("a"), itemId: "i1", now: day1) })
         XCTAssertEqual(try root.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
     }
 }
@@ -283,7 +283,6 @@ final class HuntServiceTests: XCTestCase {
 
     func testADotTappedBeforeDataLoadsIsCredited() async {
         let service = service()
-        XCTAssertTrue(service.setName("Sam"))
         XCTAssertTrue(service.offer(link: link))
         XCTAssertEqual(service.pendingLink, link)
         var result = await service.redeemPending()
@@ -298,27 +297,23 @@ final class HuntServiceTests: XCTestCase {
         XCTAssertFalse(service().offer(link: URL(string: "warringtontalkingtrails://fakebeacon?minor=1")!))
     }
 
-    func testWithoutANameTheTapWaitsForOne() async {
+    func testTheHuntTabShowsForALiveHuntOrAnythingSaved() async {
+        serve([hunt(status: "Draft")])
         let service = service()
-        let result = await service.redeem("ab2cd")
-        XCTAssertEqual(result, .needsName(hunt(), hunt().items[9]))
-        XCTAssertEqual(service.store.progress.foundCount(hunt()), 0)
-        XCTAssertTrue(service.setName(" Sam "))
-        XCTAssertEqual(service.store.progress.name, "Sam")
-        XCTAssertTrue(service.store.progress.isFound(hunt(), itemId: "i10"))
-    }
-
-    func testCancellingTheNameForgetsTheTap() async {
-        let service = service()
-        _ = await service.redeem("ab2cd")
-        service.cancelName()
-        XCTAssertTrue(service.setName("Sam"))
-        XCTAssertEqual(service.store.progress.foundCount(hunt()), 0)
+        XCTAssertFalse(service.showsTab)
+        await service.load()
+        XCTAssertFalse(service.showsTab)
+        _ = await service.redeem("AB2CD")
+        XCTAssertTrue(service.showsTab)
+        service.store.deleteAll()
+        XCTAssertFalse(service.showsTab)
+        serve([hunt()])
+        await service.refresh()
+        XCTAssertTrue(service.showsTab)
     }
 
     func testReportsRepeatsAndUnknownCodes() async {
         let service = service()
-        XCTAssertTrue(service.setName("Sam"))
         _ = await service.redeem("AB2CD")
         var result = await service.redeem("AB2CD")
         XCTAssertEqual(result, .alreadyFound(hunt(), hunt().items[9]))
@@ -330,7 +325,6 @@ final class HuntServiceTests: XCTestCase {
 
     func testAnUnknownCodeChecksForNewerHunts() async {
         let service = service()
-        XCTAssertTrue(service.setName("Sam"))
         _ = await service.load()
         _ = await service.load()
         XCTAssertEqual(fetches, 1)
@@ -346,7 +340,6 @@ final class HuntServiceTests: XCTestCase {
         _ = await service().load()
         fails = true
         let service = service()
-        XCTAssertTrue(service.setName("Sam"))
         var result = await service.redeem("AB2CD")
         XCTAssertEqual(result, .offline)
         XCTAssertEqual(service.store.progress.foundCount(hunt(status: "Draft")), 0)
@@ -359,7 +352,6 @@ final class HuntServiceTests: XCTestCase {
     func testADraftIsCheckedAgainInCaseItWentLive() async {
         serve([hunt(status: "Draft")])
         let service = service()
-        XCTAssertTrue(service.setName("Sam"))
         _ = await service.load()
         serve([hunt()])
         let result = await service.redeem("AB2CD")
@@ -370,7 +362,6 @@ final class HuntServiceTests: XCTestCase {
         _ = await service().load()
         fails = true
         let service = service()
-        XCTAssertTrue(service.setName("Sam"))
         var result = await service.redeem("AB2CD")
         XCTAssertEqual(result, .found(hunt(), hunt().items[9]))
         result = await service.redeem("ZZZZZ")
@@ -394,7 +385,6 @@ final class HuntServiceTests: XCTestCase {
 
     func testDraftsAreNeverListedButOpenByCode() async {
         let service = service()
-        XCTAssertTrue(service.setName("Sam"))
         _ = await service.load()
         XCTAssertEqual(service.activeHunts.map(\.location), ["park"])
         let result = await service.redeem("DRAFT")
@@ -406,24 +396,55 @@ final class HuntServiceTests: XCTestCase {
         dotOnly.items = [hunt().items[9]]
         serve([hunt(), dotOnly])
         let service = service()
-        XCTAssertTrue(service.setName("Sam"))
         _ = await service.redeem("AB2CD")
         XCTAssertEqual(service.store.progress.badges.map(\.id), ["dots"])
+    }
+
+    func testACodeTypedInAnotherParksHuntAsksBeforeCounting() async {
+        let here = hunt("a", code: "AAAAA"), there = hunt("b", code: "BBBBB")
+        serve([here, there])
+        let service = service()
+        var result = await service.redeem("bbb-bb", inHunt: "a")
+        XCTAssertEqual(result, .otherHunt(code: "BBBBB", there, there.items[9], current: here))
+        XCTAssertEqual(service.store.progress.foundCount(there), 0)
+        result = await service.redeem("BBBBB")
+        XCTAssertEqual(result, .found(there, there.items[9]))
+        result = await service.redeem("AAAAA", inHunt: "a")
+        XCTAssertEqual(result, .found(here, here.items[9]))
+    }
+
+    func testACodeTypedForADraftHuntIsNotOffered() async {
+        let draft = hunt("b", status: "Draft", code: "BBBBB")
+        serve([draft, hunt("a", status: "Draft", code: "CCCCC", id: "next"), hunt("a", code: "AAAAA")])
+        let service = service()
+        var result = await service.redeem("BBBBB", inHunt: "a")
+        XCTAssertEqual(result, .unknown)
+        result = await service.redeem("CCCCC", inHunt: "a")
+        XCTAssertEqual(result, .unknown)
+        XCTAssertTrue(service.store.progress.isEmpty)
+        // Staff can still type the codes of a draft they opened from its dot.
+        result = await service.redeem("BBBBB", inHunt: "b")
+        XCTAssertEqual(result, .found(draft, draft.items[9]))
+    }
+
+    func testACodeTypedInEitherBadgeAtItsParkCountsWithoutAsking() async {
+        var dotOnly = hunt(id: "dots")
+        dotOnly.items = [hunt().items[9]]
+        serve([hunt(), dotOnly])
+        var result = await service().redeem("AB2CD", inHunt: "dots")
+        XCTAssertEqual(result, .found(dotOnly, dotOnly.items[0]))
+        try? FileManager.default.removeItem(at: root)
+        let photos = hunt(code: "PPPPP", id: "photos")
+        serve([hunt(), photos])
+        result = await service().redeem("PPPPP", inHunt: "park")
+        XCTAssertEqual(result, .found(photos, photos.items[9]))
     }
 
     func testAnActiveHuntIsPreferredOverADraftThatSharesItsDot() async {
         serve([hunt(status: "Draft", id: "next"), hunt()])
         let service = service()
-        XCTAssertTrue(service.setName("Sam"))
         let result = await service.redeem("AB2CD")
         XCTAssertEqual(result.hunt?.id, "park")
-    }
-
-    func testNamesMustBeOneToFortyCharacters() {
-        let service = service()
-        XCTAssertFalse(service.setName("   "))
-        XCTAssertFalse(service.setName(String(repeating: "x", count: 41)))
-        XCTAssertTrue(service.setName(String(repeating: "x", count: 40)))
     }
 
     func testPhotosCompleteAndReopenItems() {
@@ -478,9 +499,44 @@ final class PhotoCheckTests: XCTestCase {
         XCTAssertTrue(PhotoCheck.isUnsure("spiderweb", found: labels))
     }
 
+    func testAsksOneQuestionWhateverTheReasons() {
+        XCTAssertNil(PhotoCheck.question(itemTitle: "Web", unlikely: false, awayFrom: nil))
+        XCTAssertEqual(PhotoCheck.question(itemTitle: "Web", unlikely: true, awayFrom: nil),
+                       "We're not sure it shows this item: Web. You can use it anyway.")
+        XCTAssertEqual(PhotoCheck.question(itemTitle: "Web", unlikely: false, awayFrom: "Mill Creek Park"),
+                       "You don't seem to be at Mill Creek Park. You can use it anyway.")
+        XCTAssertEqual(PhotoCheck.question(itemTitle: "Web", unlikely: true, awayFrom: "Mill Creek Park"),
+                       "You don't seem to be at Mill Creek Park, and we're not sure it shows this item: Web. You can use it anyway.")
+    }
+
     func testNeverAsksWhenItCannotTell() {
         XCTAssertFalse(PhotoCheck.isUnsure(nil, found: ["interior_room"]))
         XCTAssertFalse(PhotoCheck.isUnsure("flower", found: nil))
         XCTAssertFalse(PhotoCheck.isUnsure("something-newer", found: ["interior_room"]))
+    }
+}
+
+final class ParkCheckTests: XCTestCase {
+    // Two points about 1.1 km apart, north to south. 0.001 degrees of latitude is 111 m.
+    private let park = [CLLocation(latitude: 40.250, longitude: -75.17), CLLocation(latitude: 40.240, longitude: -75.17)]
+
+    private func isAway(_ latitude: Double, _ longitude: Double, accuracy: Double = 5) -> Bool {
+        ParkCheck.isAway(park: park, from: CLLocation(coordinate: .init(latitude: latitude, longitude: longitude), altitude: 0,
+                                                     horizontalAccuracy: accuracy, verticalAccuracy: -1, timestamp: Date()))
+    }
+
+    func testAsksOnlyWhenClearlyAwayFromEveryPartOfThePark() {
+        XCTAssertFalse(isAway(40.250, -75.17))
+        XCTAssertFalse(isAway(40.2533, -75.17))
+        XCTAssertTrue(isAway(40.2545, -75.17))
+        XCTAssertFalse(isAway(40.2368, -75.17))
+        XCTAssertFalse(isAway(40.250, -75.1655))
+        XCTAssertTrue(isAway(40.250, -75.165))
+    }
+
+    func testGivesAnUncertainLocationTheBenefitOfTheDoubt() {
+        XCTAssertFalse(isAway(40.2545, -75.17, accuracy: 200))
+        XCTAssertFalse(isAway(40.2545, -75.17, accuracy: -1))
+        XCTAssertFalse(ParkCheck.isAway(park: [], from: CLLocation(latitude: 0, longitude: 0)))
     }
 }

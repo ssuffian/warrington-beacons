@@ -7,7 +7,6 @@ import SwiftUI
 
 struct HuntBadgeView: View {
     let badge: HuntBadge
-    let name: String
     var showsHint = false
 
     var body: some View {
@@ -17,7 +16,6 @@ struct HuntBadgeView: View {
                 .foregroundStyle(Color(GREEN))
                 .accessibilityLabel("Badge")
             Text(badge.name).font(.title3.bold())
-            Text(name).font(.title2)
             Text(badge.parkName).font(.headline)
             Text(badge.earnedAt, format: .dateTime.year().month(.wide).day()).font(.subheadline)
             if showsHint { Text("See what you found").font(.subheadline).foregroundStyle(.tint).padding(.top, 4) }
@@ -38,7 +36,7 @@ struct HuntBadgeDetailView: View {
     var body: some View {
         List {
             if let badge = hunts.store.progress.badges.first(where: { $0.id == badgeId }) {
-                HuntBadgeView(badge: badge, name: hunts.store.progress.name)
+                HuntBadgeView(badge: badge)
                 ForEach(badge.items) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(item.title).font(.headline).accessibilityAddTraits(.isHeader)

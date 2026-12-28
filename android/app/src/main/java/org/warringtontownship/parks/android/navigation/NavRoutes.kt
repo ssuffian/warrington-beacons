@@ -7,7 +7,7 @@ object NavRoutes {
     const val PARK_MAP_GRAPH = "park_map_graph"
     const val LANDMARKS_GRAPH = "landmarks_graph"
     const val TRAIL_TOURS_GRAPH = "trail_tours_graph"
-    const val ABOUT_GRAPH = "about_graph"
+    const val HUNTS_GRAPH = "hunts_graph"
     const val SETTINGS_GRAPH = "settings_graph"
 
     // Park Map
@@ -29,18 +29,16 @@ object NavRoutes {
         "trail_tour/${Uri.encode(trailId)}/$reverse" +
             (startLandmarkId?.let { "?startLandmarkId=${Uri.encode(it)}" } ?: "")
 
-    // Scavenger hunts, inside the Trail Tours tab
+    // Scavenger hunts
     const val HUNTS = "hunts"
     const val HUNT = "hunt/{id}"
     fun hunt(id: String) = "hunt/${Uri.encode(id)}"
     const val HUNT_BADGE = "hunt-badge/{id}"
     fun huntBadge(id: String) = "hunt-badge/${Uri.encode(id)}"
 
-    // About
-    const val ABOUT = "about"
-
     // Settings
     const val SETTINGS = "settings"
+    const val ABOUT = "about"
     const val SETTINGS_DETAIL = "settings_detail/{settingKey}"
     fun settingsDetail(settingKey: String) = "settings_detail/$settingKey"
 }

@@ -25,7 +25,7 @@ data class Hunt(
     val status: String,
     val items: List<HuntItem>,
 ) {
-    /** Draft hunts open only from a dot or code, so staff can test them before they go live. */
+    /** Draft hunts open only from a dot, so staff can test them before they go live. */
     val isPreview: Boolean get() = status != "Active"
 
     /**
@@ -36,9 +36,9 @@ data class Hunt(
 }
 
 data class HuntData(val hunts: List<Hunt>) {
-    /** Prefers active hunts, since a draft badge may share their dots. */
-    fun find(code: String): Pair<Hunt, HuntItem>? =
-        hunts.sortedBy { it.isPreview }.firstNotNullOfOrNull { hunt -> hunt.items.find { code in it.codes }?.let { hunt to it } }
+    /** Prefers the hunt with id [inHunt], then active hunts, since a draft badge may share their dots. */
+    fun find(code: String, inHunt: String? = null): Pair<Hunt, HuntItem>? =
+        hunts.sortedWith(compareBy({ it.id != inHunt }, { it.isPreview })).firstNotNullOfOrNull { hunt -> hunt.items.find { code in it.codes }?.let { hunt to it } }
 
     companion object {
         /**

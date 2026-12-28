@@ -26,10 +26,11 @@ struct HuntBadgeItem: Codable, Equatable, Identifiable {
 
 /// Everything a visitor has done, kept only on this phone.
 struct HuntProgress: Codable, Equatable {
-    var name = ""
     /// Hunt progress key -> item id -> when it was found.
     var completed: [String: [String: Date]] = [:]
     var badges: [HuntBadge] = []
+
+    var isEmpty: Bool { badges.isEmpty && completed.values.allSatisfy(\.isEmpty) }
 
     func isFound(_ hunt: Hunt, itemId: String) -> Bool { completed[hunt.progressKey]?[itemId] != nil }
 

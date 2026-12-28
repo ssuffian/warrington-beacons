@@ -67,34 +67,28 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         attach(app, name: "5-trail-tour")
     }
 
-    // A whole hunt: name, dot code, photo with the "are you sure" nudge, then the badge
+    // A whole hunt: dot code, photo with the "are you sure" nudge, then the badge
     // and its photos. -hunt-test-data is an Active two-item hunt in a temporary folder.
     func testScavengerHunt() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-hunt-test-data", "-welcome_seen", "YES"]
         app.launch()
 
-        let tours = app.tabBars.buttons["Trail Tours"]
-        XCTAssertTrue(tours.waitForExistence(timeout: 15))
+        let huntTab = app.tabBars.buttons["Hunt"]
+        XCTAssertTrue(huntTab.waitForExistence(timeout: 15), "An active hunt should show its tab")
         // First launch: location, then Bluetooth, permission.
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for label in ["Allow While Using App", "Allow"] where system.buttons[label].waitForExistence(timeout: 3) {
             system.buttons[label].tap()
         }
-        tours.tap()
-        let card = app.staticTexts["Scavenger Hunt"]
-        XCTAssertTrue(card.waitForExistence(timeout: 10), "An active hunt should show its card")
-        card.tap()
+        huntTab.tap()
+        XCTAssertTrue(app.staticTexts["Test Park"].waitForExistence(timeout: 10))
+        attach(app, name: "hunt-0-tab")
         app.staticTexts["Test Park"].tap()
-
-        let name = app.alerts["What should we call you?"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.textFields.firstMatch.typeText("Sam")
-        name.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["0 of 2 found"].waitForExistence(timeout: 5))
         attach(app, name: "hunt-1-checklist")
 
-        app.buttons["Enter code"].tap()
+        app.buttons["Dot not scanning? Type its code."].tap()
         let code = app.alerts["Enter code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
         code.textFields.firstMatch.typeText("ab2 cd")
@@ -105,8 +99,13 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         app.buttons["Choose photo"].tap()
         let photo = app.scrollViews.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 15), "The photo picker should show the simulator's sample photos")
-        photo.tap()
+        // The picker lists its photos behind a loading screen, and runs outside the app, where
+        // XCTest can't tell when they become tappable. So tap the place until it is accepted.
         let nudge = app.alerts["Use this photo?"]
+        for _ in 0..<6 where photo.exists && !nudge.exists {
+            photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = nudge.waitForExistence(timeout: 5)
+        }
         XCTAssertTrue(nudge.waitForExistence(timeout: 15), "No sample photo shows a spider web")
         attach(app, name: "hunt-3-nudge")
         nudge.buttons["Use photo"].tap()
@@ -134,18 +133,53 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         XCTFail("Never showed: \(text)")
     }
 
+    // A code for another park is counted only if the visitor says so.
+    func testCodeForAnotherHunt() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-hunt-test-data", "-welcome_seen", "YES"]
+        app.launch()
+        let huntTab = app.tabBars.buttons["Hunt"]
+        XCTAssertTrue(huntTab.waitForExistence(timeout: 15))
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Allow While Using App", "Allow"] where system.buttons[label].waitForExistence(timeout: 3) {
+            system.buttons[label].tap()
+        }
+        huntTab.tap()
+        XCTAssertTrue(app.staticTexts["Test Park"].waitForExistence(timeout: 10))
+        app.staticTexts["Test Park"].tap()
+
+        let entry = app.alerts["Enter code"], other = app.alerts["That code is for another hunt"]
+        func type(_ code: String) {
+            XCTAssertTrue(entry.waitForExistence(timeout: 5))
+            entry.textFields.firstMatch.typeText(code)
+            entry.buttons["Enter"].tap()
+        }
+        app.buttons["Dot not scanning? Type its code."].tap()
+        type("cd3ef")
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        attach(app, name: "hunt-other-code")
+        other.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Test Park"].waitForExistence(timeout: 5))
+
+        app.buttons["Dot not scanning? Type its code."].tap()
+        type("cd3ef")
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.buttons["Type it again"].tap()
+        type("cd4ef")
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.buttons["Count it"].tap()
+        XCTAssertTrue(app.navigationBars["Other Park"].waitForExistence(timeout: 5), "Counting it should open its hunt")
+        XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 5), "Only the code that was counted")
+    }
+
     // A dot's link opens its hunt with the app closed, then again with the app open on
-    // another tab, and waits for a name before crediting the item.
+    // another tab.
     func testDotLinks() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-hunt-test-data", "-welcome_seen", "YES"]
         app.open(URL(string: "https://trails.warringtoneac.org/hunt/t/?c=AB2CD")!)
 
-        let name = app.alerts["What should we call you?"]
-        XCTAssertTrue(name.waitForExistence(timeout: 20), "A dot should open its hunt after the splash screen")
-        name.textFields.firstMatch.typeText("Sam")
-        name.buttons["Save"].tap()
-        XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 5), "The tap should count once named")
+        XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 20), "A dot should count and open its hunt after the splash screen")
 
         app.buttons["Close"].tap()
         app.tabBars.buttons["Settings"].tap()
@@ -174,11 +208,7 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         app.buttons["Start Tour"].tap()
         XCTAssertTrue(app.navigationBars["Green Trail Tour"].waitForExistence(timeout: 5))
 
-        tapDot("AB2CD", in: app, expect: "What should we call you?")
-        let name = app.alerts["What should we call you?"]
-        name.textFields.firstMatch.typeText("Sam")
-        name.buttons["Save"].tap()
-        XCTAssertTrue(app.staticTexts["1 of 2 found"].waitForExistence(timeout: 5))
+        tapDot("AB2CD", in: app, expect: "1 of 2 found")
         app.buttons["Close"].tap()
         XCTAssertTrue(app.navigationBars["Green Trail Tour"].waitForExistence(timeout: 5), "Close should return to the tour")
     }
@@ -225,11 +255,10 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         XCTAssertTrue(closeDetails.exists, "Landmark details should remain available after scrolling")
         closeDetails.tap()
 
-        tap(app.tabBars.buttons["About"], until: app.staticTexts["Warrington Talking Trails"])
-
         let simplifiedText = app.switches["Simplified Text"]
         tap(app.tabBars.buttons["Settings"], until: simplifiedText)
         simplifiedText.tap()
+        tap(app.buttons["About Warrington Talking Trails"], until: app.staticTexts["Warrington Talking Trails"])
 
         if app.tabBars.buttons["Beacons"].exists {
             app.tabBars.buttons["Beacons"].tap()
@@ -304,10 +333,9 @@ class WarringtonTalkingTrailsUITests: XCTestCase {
         waitForMapData(in: app)
         try auditVoiceOver(in: app)
 
-        tap(app.tabBars.buttons["About"], until: app.staticTexts["Warrington Talking Trails"])
-        try auditVoiceOver(in: app)
-
         tap(app.tabBars.buttons["Settings"], until: app.switches["Simplified Text"])
+        try auditVoiceOver(in: app)
+        tap(app.buttons["About Warrington Talking Trails"], until: app.staticTexts["Warrington Talking Trails"])
         try auditVoiceOver(in: app)
 
         if app.tabBars.buttons["Beacons"].exists {

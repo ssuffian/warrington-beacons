@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.warringtontownship.parks.android.data.model.Trail
-import org.warringtontownship.parks.android.ui.hunt.HuntViewModel
 
 private fun landmarkCount(trail: Trail): Int =
     trail.boundaryCoordinates.count { it.landmarkId != null }
@@ -33,14 +32,9 @@ private fun landmarkCount(trail: Trail): Int =
 @Composable
 fun TrailToursScreen(
     onTrailClick: (String) -> Unit,
-    onHuntsClick: () -> Unit,
-    huntViewModel: HuntViewModel,
     viewModel: TrailToursViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val hunts by huntViewModel.data.collectAsStateWithLifecycle()
-    val huntProgress by huntViewModel.progress.collectAsStateWithLifecycle()
-    val showHunts = hunts?.hunts.orEmpty().any { !it.isPreview } || huntProgress.badges.isNotEmpty()
 
     Scaffold(
         topBar = {
@@ -59,28 +53,6 @@ fun TrailToursScreen(
                 .padding(padding)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            if (showHunts) {
-                item(key = "hunts") {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                            .clickable(onClick = onHuntsClick),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Scavenger Hunt", style = MaterialTheme.typography.titleLarge)
-                            Text(
-                                "Find things at a park and earn a badge.",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                }
-            }
             item {
                 Text(
                     text = "Trail Tours guide you through a pathway while highlighting points of interest along the way. The guidance will indicate which direction and distance to walk.",

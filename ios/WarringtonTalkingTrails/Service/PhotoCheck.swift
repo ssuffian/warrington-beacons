@@ -3,6 +3,7 @@
 //  WarringtonTalkingTrails
 //
 
+import CoreLocation
 import CoreML
 import Vision
 
@@ -44,5 +45,52 @@ enum PhotoCheck {
             guard (try? VNImageRequestHandler(data: jpeg).perform([request])) != nil else { return nil }
             return request.results?.filter { $0.confidence >= minConfidence }.map(\.identifier)
         }.value
+    }
+}
+
+extension PhotoCheck {
+    /// What to ask before using a photo, or nil to use it without asking. `awayFrom` is the park the visitor isn't at.
+    static func question(itemTitle: String, unlikely: Bool, awayFrom: String?) -> String? {
+        let away = awayFrom.map { "ou don't seem to be at \($0)" }
+        let item = unlikely ? "e're not sure it shows this item: \(itemTitle)" : nil
+        switch (away, item) {
+        case let (away?, item?): return "Y\(away), and w\(item). You can use it anyway."
+        case let (away?, nil): return "Y\(away). You can use it anyway."
+        case let (nil, item?): return "W\(item). You can use it anyway."
+        case (nil, nil): return nil
+        }
+    }
+}
+
+/// Gently checks where a photo was taken. Like `PhotoCheck`, it can only ask, never refuse.
+enum ParkCheck {
+    /// Generous, because hunt items can be well off a trail and mapped trail points up to 420 m apart.
+    private static let maxMeters = 400.0
+
+    /// Whether `here` is clearly away from every mapped point of the park, even if it is off by its accuracy.
+    static func isAway(park: [CLLocation], from here: CLLocation) -> Bool {
+        guard here.horizontalAccuracy >= 0, let nearest = park.map({ $0.distance(from: here) }).min() else { return false }
+        return nearest - here.horizontalAccuracy > maxMeters
+    }
+}
+
+/// Follows the phone's location while the camera is open, so it is ready with the photo.
+@MainActor
+final class PhoneLocation {
+    private let manager = CLLocationManager()
+
+    /// Never asks for permission: the map already does, and a hunt works without it.
+    /// An approximate location is too vague to use.
+    func start() {
+        guard manager.authorizationStatus == .authorizedWhenInUse, manager.accuracyAuthorization == .fullAccuracy else { return }
+        manager.startUpdatingLocation()
+    }
+
+    /// Where the phone is, or nil if that isn't known.
+    func stop() -> CLLocation? {
+        manager.stopUpdatingLocation()
+        guard manager.accuracyAuthorization == .fullAccuracy, let here = manager.location,
+              here.timestamp.timeIntervalSinceNow > -60 else { return nil }
+        return here
     }
 }

@@ -208,3 +208,20 @@ These replace the matching parts above.
 - Both apps check for new hunts whenever they come to the front. A Draft hunt is only opened
   after checking online that it has not gone live; offline, the visitor is asked to try the
   dot again with a connection.
+
+## Changes after the first phone test (2026-12-27)
+
+These replace the matching parts above.
+
+- No visitor name. Badges stay on the phone, so there is nothing to tell apart.
+- Hunts have their own `Hunt` tab instead of a card in Trail Tours. It shows only while a
+  hunt is Active or something is saved on the phone. About moved into Settings to make room.
+- A hunt lists its items under "Take a photo" and "Find the dot". Typing a code is one
+  fallback link under the dots: "Dot not scanning? Type its code."
+- A code typed in one park's hunt that belongs to another park is not counted straight away.
+  The app says whose it is and offers "Count it" or "Type it again". A Draft hunt is never offered: its
+  code "isn't part of a current hunt" unless typed in that draft. Badges at the same park
+  still share finds, and a tapped dot still counts at once, since the visitor is standing there.
+- A photo taken with the camera away from the park gets the "Use this photo?" question, combined
+  with the recognition question when both apply. It never refuses a photo, and never asks for
+  location permission; without precise location there is no check.

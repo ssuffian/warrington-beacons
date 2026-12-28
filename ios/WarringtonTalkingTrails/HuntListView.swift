@@ -5,9 +5,8 @@
 
 import SwiftUI
 
-/// Screens reached from Trail Tours or a tapped dot.
+/// Screens reached from the Hunt tab or a tapped dot.
 enum HuntRoute: Hashable {
-    case list
     case hunt(String)
     case badge(String)
 }
@@ -18,7 +17,6 @@ extension View {
         navigationDestination(for: HuntRoute.self) { route in
             Group {
                 switch route {
-                case .list: HuntListView()
                 case .hunt(let id): HuntView(huntId: id)
                 case .badge(let id): HuntBadgeDetailView(badgeId: id)
                 }
@@ -80,40 +78,21 @@ struct TappedDotView: View {
     }
 }
 
-/// The card at the top of Trail Tours. Hidden until a hunt is live or a badge was earned.
-struct HuntCard: View {
+/// The Hunt tab.
+struct HuntTabView: View {
     var body: some View {
-        NavigationLink(value: HuntRoute.list) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Scavenger Hunt").font(.headline)
-                Text("Find things at a park and earn a badge.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 4)
-        }
+        NavigationStack { HuntListView().huntDestinations() }
     }
 }
 
 struct HuntListView: View {
     @Environment(HuntService.self) private var hunts
-    @State private var renaming = false
-    @State private var enteringCode = false
     @State private var deleting = false
-    @State private var name = ""
-    @State private var opened: String?
 
     var body: some View {
         List {
             Section {
-                Text("Find all the items in a hunt to earn its badge.")
-                ForEach(hunts.store.progress.badges) { badge in
-                    NavigationLink(value: HuntRoute.badge(badge.id)) {
-                        HuntBadgeView(badge: badge, name: hunts.store.progress.name, showsHint: true)
-                    }
-                }
-            }
-            Section {
+                Text("Find everything at a park to earn its badge.")
                 if hunts.data == nil {
                     ProgressView("Loading hunts").frame(maxWidth: .infinity)
                 } else if hunts.activeHunts.isEmpty {
@@ -124,62 +103,52 @@ struct HuntListView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(hunt.name).font(.headline)
                             Text(hunt.badge).font(.subheadline)
-                            Text("\(hunts.store.progress.foundCount(hunt)) of \(hunt.items.count)")
+                            Text("\(hunts.store.progress.foundCount(hunt)) of \(hunt.items.count) found")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
             }
-            Section {
-                Button("Enter code") { enteringCode = true }
-                if !hunts.store.progress.name.isEmpty {
-                    Button("Change name (\(hunts.store.progress.name))") {
-                        name = hunts.store.progress.name
-                        renaming = true
+            if !hunts.store.progress.badges.isEmpty {
+                Section("Your badges") {
+                    ForEach(hunts.store.progress.badges) { badge in
+                        NavigationLink(value: HuntRoute.badge(badge.id)) {
+                            HuntBadgeView(badge: badge, showsHint: true)
+                        }
                     }
-                    Button("Delete all hunt data", role: .destructive) { deleting = true }
                 }
+            }
+            if !hunts.store.progress.isEmpty {
+                Button("Delete all hunt data", role: .destructive) { deleting = true }
             }
         }
         .navigationBarTitle("Scavenger Hunt", displayMode: .inline)
         .huntMessage()
         .task { await hunts.load() }
-        .navigationDestination(item: $opened) { HuntView(huntId: $0) }
-        .codeAlert(isPresented: $enteringCode) { opened = $0 }
-        .alert("What should we call you?", isPresented: $renaming) {
-            TextField("Name", text: $name)
-            Button("Save") { hunts.saveName(name) }
-            Button("Cancel", role: .cancel) {}
-        }
         .confirmationDialog("Delete all hunt data?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { hunts.store.deleteAll() }
         } message: {
-            Text("This deletes your name, photos, progress and badges from this phone. It can't be undone.")
+            Text("This deletes your photos, progress and badges from this phone. It can't be undone.")
         }
-    }
-}
-
-extension HuntService {
-    /// Shortens rather than rejects a long name, and reports a failed save.
-    func saveName(_ input: String) {
-        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty, !setName(String(trimmed.prefix(Self.maxName))) { message = "We couldn't save that. Please try again." }
     }
 }
 
 extension View {
-    /// Asks for a dot's printed code; `onHunt` gets the hunt it belongs to.
-    func codeAlert(isPresented: Binding<Bool>, onHunt: @escaping (String) -> Void) -> some View {
-        modifier(CodeAlert(isPresented: isPresented, onHunt: onHunt))
+    /// Asks for a dot's printed code, typed in the hunt `huntId`; `onHunt` gets the hunt it counted for.
+    func codeAlert(isPresented: Binding<Bool>, huntId: String, onHunt: @escaping (String) -> Void) -> some View {
+        modifier(CodeAlert(isPresented: isPresented, huntId: huntId, onHunt: onHunt))
     }
 }
 
 private struct CodeAlert: ViewModifier {
     @Environment(HuntService.self) private var hunts
     @Binding var isPresented: Bool
+    let huntId: String
     let onHunt: (String) -> Void
     @State private var code = ""
+    /// A code for another park, which is often just a typing mistake.
+    @State private var other: (code: String, item: String, park: String, current: String)?
 
     func body(content: Content) -> some View {
         content.alert("Enter code", isPresented: $isPresented) {
@@ -189,15 +158,30 @@ private struct CodeAlert: ViewModifier {
             Button("Enter") {
                 let entered = code
                 code = ""
-                Task {
-                    let result = await hunts.redeem(entered)
-                    hunts.message = result.message
-                    if let hunt = result.hunt { onHunt(hunt.id) }
-                }
+                redeem(entered, inHunt: huntId)
             }
             Button("Cancel", role: .cancel) { code = "" }
         } message: {
             Text("Type the 5-character code printed beside the NFC dot.")
+        }
+        .alert("That code is for another hunt", isPresented: Binding(get: { other != nil }, set: { if !$0 { other = nil } }), presenting: other) { other in
+            Button("Count it") { redeem(other.code, inHunt: nil) }
+            Button("Type it again") { isPresented = true }
+            Button("Cancel", role: .cancel) {}
+        } message: { other in
+            Text("\(other.code) is for \(other.item) at \(other.park), not \(other.current). Count it for \(other.park), or type the code again?")
+        }
+    }
+
+    private func redeem(_ entered: String, inHunt: String?) {
+        Task {
+            let result = await hunts.redeem(entered, inHunt: inHunt)
+            if case .otherHunt(let code, let hunt, let item, let current) = result {
+                other = (code, item.title, hunt.name, current.name)
+                return
+            }
+            hunts.message = result.message
+            if let hunt = result.hunt { onHunt(hunt.id) }
         }
     }
 }

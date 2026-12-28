@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     val navController = rememberNavController()
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
                     val currentDestination = navBackStackEntry?.destination
+                    val showHunts by huntSession.showTab.collectAsStateWithLifecycle(initialValue = false)
                     OpenHuntDots(huntSession, navController)
 
                     Scaffold(
@@ -83,7 +84,7 @@ class MainActivity : ComponentActivity() {
                         contentWindowInsets = WindowInsets.safeDrawing,
                         bottomBar = {
                             NavigationBar {
-                                BottomNavItem.items.forEach { item ->
+                                BottomNavItem.items.filter { it != BottomNavItem.Hunt || showHunts }.forEach { item ->
                                     val selected = currentDestination?.hierarchy?.any {
                                         it.route == item.graphRoute
                                     } == true
@@ -139,9 +140,9 @@ private fun OpenHuntDots(session: HuntSession, navController: NavHostController)
     LaunchedEffect(link) {
         val result = session.redeemPending() ?: return@LaunchedEffect
         result.message()?.let(session::show)
-        // Opens on top of a tour in progress, so Back returns to it.
-        navController.openTab(NavRoutes.TRAIL_TOURS_GRAPH)
-        navController.navigate(NavRoutes.HUNTS) { popUpTo(NavRoutes.HUNTS) { inclusive = true } }
+        // A tour in progress stays open in its own tab.
+        navController.openTab(NavRoutes.HUNTS_GRAPH)
+        navController.popBackStack(NavRoutes.HUNTS, inclusive = false)
         result.huntId()?.let { navController.navigate(NavRoutes.hunt(it)) }
     }
 }

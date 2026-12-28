@@ -21,11 +21,10 @@ class HuntStoreTest {
     fun `progress and photos survive a restart`() {
         val hunt = hunt()
         HuntStore(root).apply {
-            assertTrue(update { it.copy(name = "Sam").complete(hunt, "i1", now) })
+            assertTrue(update { it.complete(hunt, "i1", now) })
             assertTrue(savePhoto(hunt, "i1", byteArrayOf(1, 2)))
         }
         val reopened = HuntStore(root)
-        assertEquals("Sam", reopened.progress.value.name)
         assertTrue(reopened.progress.value.isFound(hunt, "i1"))
         assertArrayEquals(byteArrayOf(1, 2), reopened.photoFile(hunt, "i1")?.readBytes())
     }
@@ -49,7 +48,7 @@ class HuntStoreTest {
     @Test
     fun `reports progress that cannot be saved`() {
         root.writeText("a file where the folder should be")
-        assertFalse(HuntStore(root).update { it.copy(name = "Sam") })
+        assertFalse(HuntStore(root).update { it.complete(hunt(), "i1", now) })
     }
 
     @Test
@@ -97,7 +96,7 @@ class HuntStoreTest {
         store.deletePhotos(a)
         assertNull(store.photoFile(a, "i2"))
         assertTrue(store.photoFile(b, "i1") != null)
-        store.update { it.copy(name = "Sam") }
+        store.update { it.complete(a, "i1", now) }
         store.deleteAll()
         assertEquals(HuntProgress(), store.progress.value)
         assertEquals(0, root.walk().count { it.isFile })

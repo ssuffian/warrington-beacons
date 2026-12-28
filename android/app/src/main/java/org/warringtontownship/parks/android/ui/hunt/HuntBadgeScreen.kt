@@ -31,7 +31,7 @@ fun HuntBadgeScreen(badgeId: String, onBack: () -> Unit, viewModel: HuntViewMode
                 .padding(horizontal = 16.dp),
         ) {
             if (badge == null) return@LazyColumn
-            item { HuntBadgeCard(badge, progress.name) }
+            item { HuntBadgeCard(badge) }
             items(badge.items, key = { it.id }) { item ->
                 Text(
                     item.title,
